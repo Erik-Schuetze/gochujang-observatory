@@ -130,7 +130,7 @@ The verification record, including real-data and offline tests, is in [`docs/VER
 
 ## Deployment
 
-The image is built by GitHub Actions and published to `ghcr.io/erik-schuetze/gochujang-observatory`; homecluster pins the digest. The app runs in the `gochu-observatory` namespace, behind the existing Caddy at `gochu.erik-schuetze.dev`, with a small Longhorn cache PVC and a default-deny NetworkPolicy.
+The image is built by GitHub Actions and published to `ghcr.io/erik-schuetze/gochujang-observatory` (`sha-578b384`, digest recorded in `docs/DEPLOYMENT.md`). The homecluster manifests are prepared in PR #32 and intentionally left open for review; no observatory workload is running yet. When merged, the app runs in the `gochu-observatory` namespace behind Caddy at `gochu.erik-schuetze.dev`, with a small Longhorn cache PVC and a default-deny NetworkPolicy.
 
 See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 

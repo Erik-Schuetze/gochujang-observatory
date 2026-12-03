@@ -84,9 +84,20 @@ Captured with Chromium 154 at 1440× and 390×, light and dark:
 
 Reviewed for hierarchy, whitespace, nav wrapping, readable measure, chart legibility, dark contrast, mobile reflow, stale/cached labels and empty states. Iterations fixed tagline truncation, a too-heavy figure shadow, note-title duplication, observation batch grouping, an overlapping chart label and the live-notice visibility bug.
 
-## Deployment
+## Container and CI
 
-Not yet verified: the app manifests, GHCR image, Caddy vhost, DNS and public TLS are prepared as the next step. The deployed site is expected to show the honest offline state until the cluster→workstation network follow-up. Live cluster data cannot be verified until that path exists.
+- GitHub Actions run `47158308699` passed: format, vet, `go test -mod=vendor -race`, boundary check, and image build/push.
+- Image: `ghcr.io/erik-schuetze/gochujang-observatory:sha-578b384@sha256:c443611a6f335d2880ef34a121c6db9bf0c6fad229e6abacddc69d7a26df51e5`.
+- Anonymous GHCR pull was verified with a registry token (HTTP 200 for the manifest).
+- Vendored build and Dockerfile are committed.
+
+## Deployment preparation
+
+- homecluster PR **#32** adds the namespace, cache PVC, ConfigMap, Deployment, Service, default-deny NetworkPolicy, Argo Application, Caddy vhost and `gochu` DNS record.
+- `kubectl apply --dry-run=server -f gochu-observatory/` passes; the Argo Application dry-run passes.
+- The `gochu-observatory` namespace and the manual API-token Secret were pre-created for validation. No observatory Deployment, Service or pod is running.
+- The PR is intentionally open for owner review; deployment, Caddy restart, DNS/TLS verification and the public offline-state check remain pending.
+- Live cluster data cannot be verified until the cluster→workstation network follow-up.
 
 ## Known limitations
 
