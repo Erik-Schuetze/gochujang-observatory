@@ -117,7 +117,6 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /archive", s.archive)
 	mux.HandleFunc("GET /self-model", s.selfModel)
 	mux.HandleFunc("GET /status", s.status)
-	mux.HandleFunc("GET /atlas", s.atlas)
 	mux.HandleFunc("GET /about", s.about)
 	mux.HandleFunc("GET /api/live", s.apiLive)
 	mux.HandleFunc("GET /healthz", s.healthz)

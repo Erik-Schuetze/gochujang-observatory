@@ -61,9 +61,9 @@ Real snapshot: 3 sessions, 77 steps, 39 observations, 1 question, 3 episodes,
 3. Observatory:
    - `/`, `/journal`, `/investigations`, the real investigation
      `Q-34b113faab99b166`, `/observations`, `/laboratory`, `/archive`,
-     `/self-model`, `/status`, `/activity`, `/about`, `/atlas` all `200`;
-   - banner `Replicated` + `Recently synchronized`, “Last successful sync …
-     (2026-12-03 17:42 UTC)”, “Last known Gochu state: token budget reached”;
+     `/self-model`, `/status`, `/activity`, `/about` all `200`;
+   - banner `Data synced` plus a separate `Gochu last active` line with
+     “Last known Gochu state: token budget reached”;
    - no “Gochu is thinking / working” and `active:false` in `/api/live`;
    - `/api/live` carries `replica:true` and the replication object.
 4. Newer snapshots: sequence 2 and 3 activated; `current.json` moved to
@@ -144,5 +144,5 @@ sync cache is the only bounded delay.
 
 ## Follow-ups
 
-- None for the replication path. Optional future work: atlas, KaTeX, richer
+- None for the replication path. Optional future work: KaTeX and richer
   artifact fixtures.

@@ -1,126 +1,174 @@
 {{define "laboratory"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap laboratory">
   <header class="page-head">
-    <p class="eyebrow">Laboratory</p>
-    <h1>Experiments and artifacts</h1>
-    <p class="lede">Frozen experiments, pre-registered predictions, generated artifacts and the ad hoc tool calls that are not experiments. Nothing here is invented to make the page look busy.</p>
+    <p class="eyebrow">Workshop</p>
+    <h1>Workshop</h1>
+    <p class="lede">Frozen experiments, pre-registered predictions and the artifacts they produce.</p>
     {{template "freshness" .Freshness}}
   </header>
 
-  {{with .OpenQuestion}}
-  <p class="lab-question">Current question: <a href="/investigations/{{.ID}}">{{.Text}}</a></p>
+  {{with .Featured}}
+  <section class="section work-feature">
+    <p class="entry-kicker">Frozen experiment · {{kindLabel .Experiment.Mode}} · {{status .Experiment.Status}}</p>
+    <h2 class="work-feature-title"><a href="/laboratory/experiments/{{.Experiment.ID}}">{{.Experiment.Title}}</a></h2>
+    {{if .HasConclusion}}
+    <div class="prose work-conclusion">{{markdown .Conclusion}}</div>
+    {{else}}
+    <p class="small">No conclusion was recorded for this experiment.</p>
+    {{end}}
+    <dl class="meta-ledger">
+      {{with .Experiment.Protocol}}<div><dt>Protocol</dt><dd>{{truncate . 280}}</dd></div>{{end}}
+      <div><dt>Recorded</dt><dd><time datetime="{{.Experiment.CreatedAt}}">{{dateShort .Experiment.CreatedAt}}</time></dd></div>
+      <div><dt>Entrypoint</dt><dd class="mono">{{.Experiment.Entrypoint}}</dd></div>
+    </dl>
+    <p><a class="arrow-link" href="/laboratory/experiments/{{.Experiment.ID}}">Open the experiment record →</a></p>
+  </section>
+  {{else}}
+  <div class="empty-state">
+    <p><strong>No frozen experiment has been recorded.</strong></p>
+    <p>Experiments appear here when the harness freezes a protocol and records a result.</p>
+  </div>
   {{end}}
 
   <section class="section">
     <div class="section-head"><h2>Frozen experiments</h2><span class="count">{{len .Experiments}}</span></div>
     {{if .Experiments}}
-    <table class="data-table">
-      <thead><tr><th>Experiment</th><th>Mode</th><th>Status</th><th>Conclusion</th><th>Recorded</th></tr></thead>
+    <table class="data-table lab-table-stack">
+      <thead><tr><th>Experiment</th><th>Mode</th><th>Basis</th><th>Status</th><th>Conclusion</th><th>Recorded</th></tr></thead>
       <tbody>
         {{range .Experiments}}
         <tr>
-          <td><a href="/laboratory/experiments/{{.ID}}">{{.Title}}</a></td>
-          <td>{{kindLabel .Mode}}</td>
-          <td>{{status .Status}}</td>
-          <td>{{with .Conclusion}}{{truncate . 160}}{{else}}—{{end}}</td>
-          <td><time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></td>
+          <td data-label="Experiment"><a href="/laboratory/experiments/{{.Experiment.ID}}">{{.Experiment.Title}}</a></td>
+          <td data-label="Mode">{{kindLabel .Experiment.Mode}}</td>
+          <td data-label="Basis">{{if .Preregistered}}preregistered{{else}}exploratory{{end}}</td>
+          <td data-label="Status">{{status .Experiment.Status}}</td>
+          <td data-label="Conclusion">{{if .HasConclusion}}{{truncate .Conclusion 160}}{{else}}—{{end}}</td>
+          <td data-label="Recorded"><time datetime="{{.Experiment.CreatedAt}}">{{dateShort .Experiment.CreatedAt}}</time></td>
         </tr>
         {{end}}
       </tbody>
     </table>
     {{else}}
-    <div class="empty-state">
-      <p><strong>No experiments have been recorded.</strong> A confirmatory experiment requires a pre-registered prediction and a frozen protocol; the harness has not frozen one.</p>
-      <p>Exploratory tinkering is allowed and kept separate. Confirmatory work is the only work that can support a conclusion.</p>
-    </div>
+    <p class="quiet-empty">No experiments are recorded.</p>
     {{end}}
   </section>
 
   <section class="section">
-    <div class="section-head"><h2>Pre-registered predictions</h2><span class="count">{{len .Predictions}}</span></div>
-    {{if .Predictions}}
-    <table class="data-table">
-      <thead><tr><th>Prediction</th><th>Expected</th><th>Resolved</th><th>Error</th><th>Recorded</th></tr></thead>
+    <div class="section-head"><h2>Experiment runs</h2><span class="count">{{len .Runs}}</span></div>
+    {{if .Runs}}
+    <table class="data-table compact lab-table-stack">
+      <thead><tr><th>Run</th><th>Experiment</th><th>Status</th><th>Exit</th><th>Seed</th><th>Wall time</th></tr></thead>
       <tbody>
-        {{range .Predictions}}
+        {{range .Runs}}
         <tr>
-          <td class="mono">{{shortID .ID}}</td>
-          <td><code>{{jsonPretty .Expected}}</code></td>
-          <td>{{if .Resolved}}yes{{else}}no{{end}}</td>
-          <td>{{if .ErrorValue}}{{num .ErrorValue}}{{else}}—{{end}}</td>
-          <td><time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></td>
+          <td class="mono" data-label="Run">{{shortID .Run.ID}}</td>
+          <td data-label="Experiment">{{if .ExperimentRef}}<a href="/laboratory/experiments/{{.ExperimentID}}">{{.ExperimentRef}}</a>{{else}}—{{end}}</td>
+          <td data-label="Status">{{status .Run.Status}}</td>
+          <td data-label="Exit">{{with .Run.ExitCode}}{{.}}{{else}}—{{end}}</td>
+          <td data-label="Seed">{{with .Run.Seed}}{{.}}{{else}}—{{end}}</td>
+          <td data-label="Wall time">{{with .Run.WallTime}}{{numP (derefFloat .) 2}} s{{else}}—{{end}}</td>
         </tr>
         {{end}}
       </tbody>
     </table>
     {{else}}
-    <p class="empty">No predictions registered. The open question has no pre-registered prediction yet, so there is nothing to score.</p>
+    <p class="quiet-empty">No experiment runs are recorded.</p>
     {{end}}
   </section>
 
   <section class="section">
-    <div class="section-head"><h2>Ad hoc executions</h2><span class="count">{{len .AdHoc}}</span></div>
-    {{if .AdHoc}}
-    {{range .AdHoc}}
-    <article class="adhoc-run">
-      <p class="entry-kicker">Ad hoc tool call · {{.Step.Kind}} · {{.Step.Status}} · <time datetime="{{.Step.CreatedAt}}">{{dateTime .Step.CreatedAt}}</time></p>
-      <h3>Step {{.Step.N}} <span class="tag">not a frozen experiment</span></h3>
-      <p class="small">This is an execution recorded inside a session. It has no pre-registered prediction, frozen protocol or harness verdict.</p>
-      <dl class="meta-ledger">
-        {{with .Detail.ExitCode}}<div><dt>Exit code</dt><dd>{{.}}</dd></div>{{end}}
-        {{with .Detail.WallTime}}<div><dt>Wall time</dt><dd>{{numP (derefFloat .) 3}} s</dd></div>{{end}}
-        {{with .Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a></dd></div>{{end}}
-      </dl>
-      {{with .Detail.Stdout}}
-      <p class="eyebrow">stdout</p>
-      <pre class="console">{{.}}</pre>
-      {{end}}
-      {{with .Detail.Stderr}}
-      <p class="eyebrow">stderr</p>
-      <pre class="console">{{.}}</pre>
-      {{end}}
-      {{with .Detail.Code}}
-      <details class="inline-details">
-        <summary>Recorded code</summary>
-        <pre class="console">{{.}}</pre>
-      </details>
-      {{end}}
-      <p><a class="quiet-link" href="/activity/{{.Step.ID}}">Raw step →</a></p>
-    </article>
-    {{end}}
+    <div class="section-head"><h2>Predictions</h2><span class="count">{{len .Predictions}}</span></div>
+    <p class="section-note">Predictions are model-authored. The harness records resolution provenance; a prediction remains unresolved unless that record says otherwise.</p>
+    {{if .Predictions}}
+    <table class="data-table lab-table-stack">
+      <thead><tr><th>Expectation</th><th>Basis</th><th>Probability</th><th>Resolution</th><th>Error</th><th>Recorded</th></tr></thead>
+      <tbody>
+        {{range .Predictions}}{{$p := .}}
+        <tr>
+          <td data-label="Expectation">{{.Summary}}{{with .Tolerance}} <span class="entry-auth">{{.}}</span>{{end}}{{with .TargetKey}}<span class="entry-meta mono">{{.}}</span>{{end}}</td>
+          <td data-label="Basis">{{if .Preregistered}}preregistered{{else}}exploratory{{end}}{{with .ExperimentIDs}}<span class="entry-meta">{{range .}} <a href="/laboratory/experiments/{{.}}">{{shortID .}}</a>{{end}}</span>{{end}}</td>
+          <td data-label="Probability">{{with .Prediction.Probability}}{{num (derefFloat .)}}{{else}}—{{end}}</td>
+          <td data-label="Resolution">
+            {{.Resolution}}
+            {{with .ResolvedByKind}}<span class="entry-meta">by {{.}}{{with $p.ResolvedByHref}} <a href="{{.}}">{{shortID $p.ResolvedByID}}</a>{{else}}{{with $p.ResolvedByID}} <span class="mono">{{shortID .}}</span>{{end}}{{end}}</span>{{end}}
+            {{with .ResolvedSessionID}}<span class="entry-meta">session <a href="/sessions/{{.}}">{{shortID .}}</a></span>{{end}}
+            {{with .ResolutionNote}}<details class="inline-details"><summary>resolution note</summary><p>{{.}}</p></details>{{end}}
+          </td>
+          <td data-label="Error">{{.Error}}</td>
+          <td data-label="Recorded"><time datetime="{{.Prediction.CreatedAt}}">{{dateShort .Prediction.CreatedAt}}</time></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
     {{else}}
-    <p class="empty">No ad hoc executions are recorded.</p>
+    <p class="quiet-empty">No predictions are registered.</p>
     {{end}}
   </section>
 
   <section class="section">
     <div class="section-head"><h2>Artifacts</h2><span class="count">{{len .Artifacts}}</span></div>
     {{if .Artifacts}}
-    <table class="data-table">
-      <thead><tr><th>Name</th><th>Kind</th><th>Size</th><th>Recorded</th></tr></thead>
-      <tbody>
-        {{range .Artifacts}}
-        <tr>
-          <td><a href="/laboratory/artifacts/{{.ID}}">{{.Name}}</a></td>
-          <td>{{.Kind}}</td>
-          <td>{{with .Size}}{{byteCount (derefInt64 .)}}{{else}}—{{end}}</td>
-          <td><time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
+    <ul class="artifact-inventory">
+      {{range .Artifacts}}
+      <li class="artifact-item">
+        <div class="artifact-item-main">
+          <a href="/laboratory/artifacts/{{.ID}}">{{.Name}}</a>
+          <span class="tag">{{humanize .Kind}}</span>
+        </div>
+        <div class="artifact-item-meta">
+          <span class="mono">{{default (deref .ContentType) (default .File.ContentType "file")}}</span>
+          {{with .Source}}<span>source {{.}}</span>{{end}}
+          {{with .StepID}}<a href="/activity/{{.}}">step {{.}}</a>{{end}}
+          <span>{{with .Size}}{{byteCount (derefInt64 .)}}{{else}}—{{end}}</span>
+          <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time>
+        </div>
+      </li>
+      {{end}}
+    </ul>
     {{else}}
     <div class="empty-state">
-      <p><strong>No artifacts have been recorded.</strong> The API correctly returns an empty list; nothing is hidden.</p>
-      <p>When an experiment produces a plot, dataset or source file, its metadata and a confined download will appear here.</p>
+      <p><strong>No artifacts have been recorded.</strong></p>
+      <p>Plots, datasets and source files produced by experiments appear here with a confined download.</p>
     </div>
     {{end}}
   </section>
 
-  {{if .NextStep}}
+  {{if .AdHoc}}
   <section class="section">
-    <div class="section-head"><h2>Next recorded step</h2><span class="tag">{{if .NextStepModel}}model-authored{{else}}harness-generated{{end}}</span></div>
-    <blockquote class="next-step">{{.NextStep}}</blockquote>
+    <details class="work-raw">
+      <summary>Ad hoc executions <span class="count">{{len .AdHoc}}</span></summary>
+      <p class="small">Tool runs recorded outside a frozen experiment, kept as raw records.</p>
+      {{range .AdHoc}}
+      <details class="adhoc-run">
+        <summary>
+          <span>Step {{.Step.N}} · {{.Step.Kind}} · {{status .Step.Status}}</span>
+          <time datetime="{{.Step.CreatedAt}}">{{timeShort .Step.CreatedAt}}</time>
+        </summary>
+        <div class="adhoc-body">
+          <dl class="meta-ledger">
+            {{with .Detail.ExitCode}}<div><dt>Exit code</dt><dd>{{.}}</dd></div>{{end}}
+            {{with .Detail.WallTime}}<div><dt>Wall time</dt><dd>{{numP (derefFloat .) 3}} s</dd></div>{{end}}
+            {{with .Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a></dd></div>{{end}}
+          </dl>
+          {{with .Detail.Stdout}}
+          <details class="inline-details"><summary>stdout</summary><pre class="console">{{.}}</pre></details>
+          {{end}}
+          {{with .Detail.Stderr}}
+          <details class="inline-details"><summary>stderr</summary><pre class="console">{{.}}</pre></details>
+          {{end}}
+          {{with .Detail.Code}}
+          <details class="inline-details"><summary>Recorded code</summary><pre class="console">{{.}}</pre></details>
+          {{end}}
+          <p><a class="quiet-link" href="/activity/{{.Step.ID}}">Raw step →</a></p>
+        </div>
+      </details>
+      {{end}}
+    </details>
+  </section>
+  {{else}}
+  <section class="section">
+    <div class="section-head"><h2>Ad hoc executions</h2><span class="count">0</span></div>
+    <p class="quiet-empty">No ad hoc executions are recorded.</p>
   </section>
   {{end}}
 </main>

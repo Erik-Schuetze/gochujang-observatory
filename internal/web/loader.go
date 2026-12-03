@@ -149,6 +149,13 @@ func (s *Server) loadObservation(ctx context.Context, id string) (gochu.Observat
 	})
 }
 
+func (s *Server) loadSources(ctx context.Context, q gochu.SourceQuery) (gochu.SourceBreakdown, cache.Meta, error) {
+	return cache.Fetch(ctx, s.store, listKey("sources", q.Values()), specList, func(ctx context.Context) (gochu.SourceBreakdown, string, error) {
+		v, err := s.client.Sources(ctx, q)
+		return v, v.GeneratedAt, err
+	})
+}
+
 func (s *Server) loadQuestions(ctx context.Context, q gochu.QuestionQuery) (gochu.Page[gochu.Question], cache.Meta, error) {
 	return cache.Fetch(ctx, s.store, listKey("questions", q.Values()), specList, func(ctx context.Context) (gochu.Page[gochu.Question], string, error) {
 		v, err := s.client.Questions(ctx, q)

@@ -93,11 +93,11 @@ is marked partially decoded rather than dropped.
 | Home | `/v1/current`; fallback `/v1/status`, `/v1/health`, `/v1/sync` |
 | Journal | `/v1/sessions?provenance=real`, `/v1/episodes`, `/v1/notes`, `/v1/questions`, `/v1/observations`, optional `/v1/activity` |
 | Session | `/v1/sessions/{id}`, filtered episodes/notes/questions/observations/activity |
-| Raw activity | `/v1/activity`, `/v1/steps/{id}` |
+| Activity | `/v1/activity`, `/v1/steps/{id}` |
 | Investigations | `/v1/threads`, `/v1/questions`, `/v1/sessions` (provenance map) |
 | Investigation | `/v1/questions/{id}/thread`, notes/episodes for its session, synthetic probes |
 | Field notes | `/v1/observations`, `/v1/sessions` |
-| Laboratory | `/v1/experiments`, `/v1/experiment-runs`, `/v1/artifacts`, `/v1/predictions`, `/v1/activity?kind=python_run`, `/v1/steps/{id}` |
+| Workshop | `/v1/experiments`, `/v1/experiment-runs`, `/v1/artifacts`, `/v1/predictions`, `/v1/activity?kind=python_run`, `/v1/steps/{id}` |
 | Experiment | `/v1/experiments/{id}`, runs, artifacts by manifest |
 | Artifact | `/v1/artifacts/{id}`, `/v1/artifacts/{id}/content` |
 | Archive | `/v1/memory`, `/v1/memory/search`, `/v1/skills`, `/v1/retrieval-log`, list endpoints |
@@ -206,4 +206,3 @@ validates the ID, calls `/v1/artifacts/{id}/content`, and:
   with precise labels.
 - No math/TeX fields; KaTeX is deferred.
 - The clean-session report is not a canonical record and is not served.
-- Atlas is deferred.
