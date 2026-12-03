@@ -18,16 +18,23 @@ type ArchivePage struct {
 	Skills            *gochu.Skills
 	Retrieval         []gochu.RetrievalEntry
 	Notes             []gochu.Note
+	Sessions          []gochu.Session
+	Observations      []gochu.Observation
 	Query             string
 	Kinds             string
 	Results           []SearchResult
 	SearchUnavailable bool
+
+	SessionGroups     []SessionGroup
+	ObservationGroups []ObservationGroup
+	Stats             []ArchiveStat
 }
 
 type SearchResult struct {
-	Item gochu.MemorySearchItem
-	Href string
-	Kind string
+	Item  gochu.MemorySearchItem
+	Href  string
+	Kind  string
+	Title string
 }
 
 func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
@@ -41,12 +48,14 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		memory    *gochu.Memory
-		skills    *gochu.Skills
-		retrieval []gochu.RetrievalEntry
-		notes     []gochu.Note
-		search    *gochu.MemorySearch
-		meta      cache.Meta
+		memory       *gochu.Memory
+		skills       *gochu.Skills
+		retrieval    []gochu.RetrievalEntry
+		notes        []gochu.Note
+		sessions     []gochu.Session
+		observations []gochu.Observation
+		search       *gochu.MemorySearch
+		meta         cache.Meta
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
@@ -64,16 +73,30 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadRetrieval(gctx, gochu.RetrievalQuery{ListOptions: gochu.ListOptions{Limit: 20}})
+		v, _, err := s.loadRetrieval(gctx, gochu.RetrievalQuery{ListOptions: gochu.ListOptions{Limit: 50}})
 		if err == nil {
 			retrieval = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadNotes(gctx, gochu.NoteQuery{ListOptions: gochu.ListOptions{Limit: 50}})
+		v, _, err := s.loadNotes(gctx, gochu.NoteQuery{ListOptions: gochu.ListOptions{Limit: 100}})
 		if err == nil {
 			notes = v.Items
+		}
+		return nil
+	})
+	g.Go(func() error {
+		v, _, err := s.loadSessions(gctx, gochu.SessionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		if err == nil {
+			sessions = v.Items
+		}
+		return nil
+	})
+	g.Go(func() error {
+		v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{ListOptions: gochu.ListOptions{Limit: 500, Order: "desc"}})
+		if err == nil {
+			observations = v.Items
 		}
 		return nil
 	})
@@ -101,11 +124,16 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 	results := make([]SearchResult, 0)
 	if search != nil {
 		for _, item := range search.Items {
-			results = append(results, SearchResult{Item: item, Href: memoryHref(item), Kind: item.MemoryKind})
+			results = append(results, SearchResult{
+				Item:  item,
+				Href:  memoryHref(item),
+				Kind:  searchKindLabel(memoryKind(item)),
+				Title: searchResultTitle(item),
+			})
 		}
 	}
 
-	base := s.base(r, "/archive", "Archive — gochu.", "Searchable access to Gochu's accumulated notes, observations, questions, episodes and theories.")
+	base := s.base(r, "/archive", "Archive — gochu.", "Search the complete record and browse raw sessions, observations, calibration measurements and retrieval history.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "archive", ArchivePage{
 		Base:              base,
@@ -114,10 +142,15 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		Skills:            skills,
 		Retrieval:         retrieval,
 		Notes:             notes,
+		Sessions:          sessions,
+		Observations:      observations,
 		Query:             query,
 		Kinds:             kinds,
 		Results:           results,
 		SearchUnavailable: query != "" && search == nil,
+		SessionGroups:     archiveSessionGroups(sessions),
+		ObservationGroups: archiveObservationGroups(observations),
+		Stats:             archiveStats(sessions, observations, notes, retrieval),
 	})
 }
 

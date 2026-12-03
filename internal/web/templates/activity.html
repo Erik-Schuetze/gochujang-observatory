@@ -4,7 +4,7 @@
   <header class="page-head">
     <p class="eyebrow">Activity</p>
     <h1>Activity</h1>
-    <p class="lede">The harness-recorded step trace, with model text labeled wherever it appears.</p>
+    <p class="lede">The harness-recorded step trace. Model output is labeled where it appears.</p>
     {{template "freshness" .Freshness}}
   </header>
 
@@ -37,7 +37,7 @@
         <td class="mono"><a href="/sessions/{{.SessionID}}">{{shortID .SessionID}}</a></td>
         <td>{{.Phase}}</td>
         <td>{{.Kind}}</td>
-        <td>{{.Status}}</td>
+        <td>{{status .Status}}</td>
         <td><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td>
       </tr>
       {{end}}
@@ -49,7 +49,7 @@
     {{if .HasMore}}<a href="/activity?session_id={{queryEscape .SessionID}}&kind={{queryEscape .Kind}}&status={{queryEscape .Status}}&offset={{.NextOffset}}">Older →</a>{{else}}<span></span>{{end}}
   </nav>
   {{else}}
-  <p class="empty">No steps match these filters.</p>
+  <p class="quiet-empty">No steps match these filters.</p>
   {{end}}
 </main>
 {{template "footer" .}}{{end}}

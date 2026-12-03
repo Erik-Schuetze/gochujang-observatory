@@ -100,3 +100,35 @@
   .dossier-rail, .record-rail, .lead-rail { border: 0; padding: 0; }
   .probe-figure { box-shadow: none; }
 }
+
+/* ------------------------------------------------------- archive overview */
+.archive-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 1.4rem 0 2.2rem; border: 1px solid var(--rule); background: var(--rule); }
+.archive-stat { display: flex; flex-direction: column; gap: .1rem; padding: .85rem 1rem; background: var(--paper-raised); text-decoration: none; }
+.archive-stat:hover { background: var(--accent-wash); }
+.archive-stat-count { font-family: var(--serif, Georgia, serif); font-size: 1.7rem; line-height: 1.1; color: var(--ink); }
+.archive-stat-label { font-family: var(--mono); font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+.archive-group { border-top: 1px solid var(--rule); padding: .55rem 0 .8rem; }
+.archive-group > summary { display: flex; align-items: baseline; gap: .5rem; cursor: pointer; padding: .2rem 0; list-style: none; }
+.archive-group > summary::-webkit-details-marker { display: none; }
+.archive-group > summary::before { content: "+"; font-family: var(--mono); color: var(--accent); }
+.archive-group[open] > summary::before { content: "−"; }
+.archive-group > summary .count { margin-left: auto; }
+.archive-group > summary:hover .archive-group-label { color: var(--accent); }
+.archive-group-label { font-weight: 600; }
+.archive-group .data-table { margin-top: .6rem; }
+.archive-group .record-list { margin-top: .5rem; }
+.archive-technical { margin-top: 2.4rem; }
+.archive-raw-links { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-top: 1rem; }
+
+/* --------------------------------------------------- shared quiet details */
+.technical-details { margin: 1.3rem 0; padding-top: .65rem; border-top: 1px solid var(--rule); }
+.technical-details > summary { cursor: pointer; font-family: var(--mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); }
+.technical-details > summary:hover { color: var(--accent); }
+.technical-details[open] > summary { margin-bottom: .8rem; }
+.quiet-empty { max-width: 68ch; margin: .8rem 0 1.2rem; color: var(--ink-faint); font-size: .9rem; }
+
+@media (max-width: 760px) {
+  .archive-stats { grid-template-columns: 1fr 1fr; }
+  .archive-group > summary { align-items: flex-start; }
+  .status-grid { grid-template-columns: 1fr; }
+}

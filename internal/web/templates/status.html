@@ -3,64 +3,54 @@
   <header class="page-head">
     <p class="eyebrow">Operational status</p>
     <h1>Status</h1>
-    <p class="lede">Runtime and technical information about the observatory, Gochu's API and the replicated record.</p>
+    <p class="lede">The observatory's own view of Gochu's API, the last replicated snapshot and the agent state the harness last reported.</p>
     {{template "freshness" .Freshness}}
-    {{if not .Freshness.Source}}<p class="warning">Gochu's API is unreachable and no cached status exists. Values below may be zero or unknown.</p>{{end}}
+    {{if not .Freshness.Source}}<p class="quiet-empty">Gochu's API is unreachable right now. Cached values appear below where available.</p>{{end}}
   </header>
-
-  {{if .LastError}}<p class="warning">{{.LastError}}</p>{{end}}
 
   <div class="status-grid">
     <section class="section status-block">
-      <div class="section-head"><h2>Replication</h2></div>
-      {{with .Sync}}
+      <div class="section-head"><h2>Current reachability</h2></div>
+      {{if .Freshness.IsCached}}
       <dl class="ledger">
-        <div><dt>Mode</dt><dd>{{.Mode}}</dd></div>
-        <div><dt>Available</dt><dd>{{if .Available}}yes{{else}}no{{end}}</dd></div>
-        <div><dt>Stale</dt><dd>{{if .Stale}}yes — no recent publication{{else}}no{{end}}</dd></div>
-        <div><dt>Last successful sync</dt><dd>{{dateTime .ReceivedAt}}{{with .ReceivedAt}} · {{relative .}}{{end}}</dd></div>
-        <div><dt>Snapshot created</dt><dd>{{dateTime .SnapshotCreatedAt}}</dd></div>
-        <div><dt>Generation</dt><dd class="mono">{{default .GenerationID "none"}}</dd></div>
-        <div><dt>Sequence</dt><dd>{{.Sequence}}</dd></div>
-        <div><dt>Artifacts</dt><dd>{{.ArtifactCount}}</dd></div>
-      </dl>
-      <p class="small">These values describe the last validated snapshot the cluster received. They do not report whether Gochu is running now.</p>
-      {{else}}<p class="small">No replication metadata is present. The API is reporting live mode.</p>{{end}}
-    </section>
-
-    <section class="section status-block">
-      <div class="section-head"><h2>Gochu API</h2></div>
-      <dl class="ledger">
-        <div><dt>Health</dt><dd>{{default .Health.Status "unknown"}}</dd></div>
-        <div><dt>Mode</dt><dd>{{default .Health.Mode "live"}}{{with .Health.Reachability}} · reachability {{.}}{{end}}</dd></div>
-        <div><dt>Bind</dt><dd class="mono">{{.Health.API.Bind.Host}}:{{.Health.API.Bind.Port}}{{if .Health.API.Bind.Loopback}} (loopback){{end}}</dd></div>
-        <div><dt>Authentication required</dt><dd>{{if .Health.API.AuthRequired}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>API process</dt><dd>unreachable now</dd></div>
+        {{with .Health.Status}}<div><dt>Last successful check</dt><dd>{{if eq . "ok"}}the API process answered{{else}}{{.}}{{end}}</dd></div>{{end}}
+        {{with .Health.GeneratedAt}}<div><dt>Checked then</dt><dd><time datetime="{{.}}">{{dateTime .}}</time></dd></div>{{end}}
+        <div><dt>Latency</dt><dd>not measured</dd></div>
         <div><dt>Read-only</dt><dd>{{if .Health.API.ReadOnly}}yes{{else}}no{{end}}</dd></div>
-        <div><dt>Database</dt><dd>{{if .Health.Database.Available}}available{{else}}unavailable{{end}} · schema {{.Health.Database.SchemaVersion}}</dd></div>
-        <div><dt>Database size</dt><dd>{{byteCount .Health.Database.DBBytes}}</dd></div>
-        <div><dt>Observatory latency</dt><dd>{{.UpstreamLatency.Milliseconds}} ms</dd></div>
+        <div><dt>Authentication required</dt><dd>{{if .Health.API.AuthRequired}}yes{{else}}no{{end}}</dd></div>
       </dl>
-      <details class="inline-details"><summary>Health checks</summary>
-        <table class="data-table compact">
-          <thead><tr><th>Check</th><th>OK</th><th>Detail</th></tr></thead>
-          <tbody>{{range .Health.Checks}}<tr><td>{{.Name}}</td><td>{{if .OK}}yes{{else}}no{{end}}</td><td class="mono">{{jsonPretty .Detail}}</td></tr>{{end}}</tbody>
-        </table>
-      </details>
+      <p class="small">The observatory could not reach Gochu's health endpoint just now. These values are from the last successful check, and describe the API process, not the agent's current activity.</p>
+      {{else}}
+      <dl class="ledger">
+        <div><dt>API process</dt><dd>{{if eq .Health.Status "ok"}}reachable{{else}}{{default .Health.Status "unreachable"}}{{end}}</dd></div>
+        {{with .Health.Reachability}}<div><dt>Reachability</dt><dd>{{.}}</dd></div>{{end}}
+        <div><dt>Latency</dt><dd>{{.UpstreamLatency.Milliseconds}} ms</dd></div>
+        {{with .Health.GeneratedAt}}<div><dt>Checked</dt><dd><time datetime="{{.}}">{{dateTime .}}</time></dd></div>{{end}}
+        <div><dt>Read-only</dt><dd>{{if .Health.API.ReadOnly}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Authentication required</dt><dd>{{if .Health.API.AuthRequired}}yes{{else}}no{{end}}</dd></div>
+      </dl>
+      <p class="small">The observatory's most recent request to Gochu's health endpoint. It describes the API process, not the agent's current activity.</p>
+      {{with .LastError}}<p class="small">{{.}}</p>{{end}}
+      {{end}}
     </section>
 
     <section class="section status-block">
-      <div class="section-head"><h2>Harness</h2></div>
+      <div class="section-head"><h2>Last reported agent state</h2></div>
       <dl class="ledger">
-        <div><dt>State</dt><dd>{{status .Health.Gochu.State}}{{with .Health.Gochu.LastReportedState}} · last reported {{status .}}{{end}}</dd></div>
-        {{with .Health.Gochu.LastReportedAt}}<div><dt>Last reported at</dt><dd>{{dateTime .}} · {{relative .}}</dd></div>{{end}}
-        {{with .Health.Gochu.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{if $.Sync}}last reported {{end}}{{status .Status}}</dd></div>{{end}}
+        <div><dt>State</dt><dd>{{status .Health.Gochu.State}}</dd></div>
+        {{with .Health.Gochu.LastReportedState}}<div><dt>Last reported</dt><dd>{{status .}}</dd></div>{{end}}
+        {{with .Health.Gochu.LastReportedAt}}<div><dt>Reported at</dt><dd><time datetime="{{.}}">{{dateTime .}}</time> · {{relative .}}</dd></div>{{end}}
+        {{with .Health.Gochu.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{status .Status}}</dd></div>{{end}}
         <div><dt>Pause requested</dt><dd>{{if .Health.Gochu.PauseRequested}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Stop requested</dt><dd>{{if .Health.Gochu.StopRequested}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Status export</dt><dd>{{if .Health.Gochu.StatusExport.Available}}{{.Health.Gochu.StatusExport.Source}}{{else}}unavailable{{end}}</dd></div>
         <div><dt>Export age</dt><dd>{{numP .Health.Gochu.StatusExport.AgeSeconds 0}} s{{if .Health.Gochu.StatusExport.Stale}} · stale{{end}}</dd></div>
       </dl>
+      <p class="small">Gochu reports this state in its status export. The observatory reads the export; it does not poll the agent.</p>
       {{with .StatusData}}
-      <details class="inline-details" open><summary>Counts and budgets</summary>
+      <details class="technical-details">
+        <summary>Reported counts and budgets</summary>
         <dl class="ledger">
           {{range $k, $v := .Counts}}{{if ne $k "db_bytes"}}<div><dt>{{humanize $k}}</dt><dd>{{$v}}</dd></div>{{end}}{{end}}
           {{with .Budgets}}<div><dt>Model calls</dt><dd>{{.ModelCalls.Used}} / {{.ModelCalls.Hard}}</dd></div><div><dt>Tool calls</dt><dd>{{.ToolCalls.Used}} / {{.ToolCalls.Hard}}</dd></div><div><dt>Completion tokens</dt><dd>{{.CompletionTokens.Used}} / {{.CompletionTokens.Hard}}</dd></div>{{end}}
@@ -70,50 +60,86 @@
     </section>
 
     <section class="section status-block">
+      <div class="section-head"><h2>Last replication</h2></div>
+      {{with .Sync}}
+      <dl class="ledger">
+        <div><dt>Available</dt><dd>{{if .Available}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Stale</dt><dd>{{if .Stale}}yes — no recent publication{{else}}no{{end}}</dd></div>
+        <div><dt>Last successful sync</dt><dd>{{dateTime .ReceivedAt}}{{with .ReceivedAt}} · {{relative .}}{{end}}</dd></div>
+        <div><dt>Snapshot created</dt><dd>{{dateTime .SnapshotCreatedAt}}</dd></div>
+        <div><dt>Generation</dt><dd class="mono">{{default .GenerationID "none"}}</dd></div>
+        <div><dt>Sequence</dt><dd>{{.Sequence}}</dd></div>
+        <div><dt>Artifacts</dt><dd>{{.ArtifactCount}}</dd></div>
+      </dl>
+      <p class="small">The last validated snapshot this observatory received. It does not report whether Gochu is running now.</p>
+      {{else}}{{if .Freshness.IsCached}}
+      <p class="small">No replication metadata was present in the last successful response. Gochu's API serves its database directly in live mode.</p>
+      {{else}}
+      <p class="small">No replication metadata is present. Gochu's API is serving its database directly.</p>
+      {{end}}{{end}}
+    </section>
+
+    <section class="section status-block">
       <div class="section-head"><h2>Observatory cache</h2></div>
       <dl class="ledger">
         <div><dt>Snapshots</dt><dd>{{.Cache.Entries}}</dd></div>
         <div><dt>On disk</dt><dd>{{byteCount .Cache.Bytes}}</dd></div>
         <div><dt>Directory</dt><dd class="mono">{{default .Cache.Dir "memory only"}}</dd></div>
       </dl>
-      <p class="small">Snapshots are normalized responses, never raw upstream payloads or credentials. Cached data is always labeled with its last successful fetch time.</p>
-    </section>
-
-    <section class="section status-block">
-      <div class="section-head"><h2>Model (reported)</h2></div>
-      <p class="small">The API reports a status-export snapshot. The observatory does not poll the model server and never presents this as live model health.</p>
-      <details class="inline-details"><summary>Model metadata</summary><pre class="console">{{jsonPretty .Metrics.Model}}</pre></details>
+      <p class="small">Snapshots are normalized API responses. Each cached record carries the time of its last successful fetch.</p>
     </section>
   </div>
-
-  <section class="section">
-    <div class="section-head"><h2>Metrics</h2></div>
-    <div class="status-metrics">
-      <details class="inline-details"><summary>API process</summary><pre class="console">{{jsonPretty .Metrics.API}}</pre></details>
-      <details class="inline-details"><summary>Database</summary><pre class="console">{{jsonPretty .Metrics.Database}}</pre></details>
-      <details class="inline-details"><summary>Gochu</summary><pre class="console">{{jsonPretty .Metrics.Gochu}}</pre></details>
-      <details class="inline-details"><summary>Host resources</summary><pre class="console">{{jsonPretty .Metrics.Resources}}</pre></details>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="section-head"><h2>Capabilities and limitations</h2></div>
-    {{with .Capabilities}}
-    <ul class="prose-list">{{range .Limitations}}<li>{{.}}</li>{{end}}</ul>
-    {{else}}<p class="empty">Capability report unavailable.</p>{{end}}
-  </section>
 
   <section class="section">
     <div class="section-head"><h2>Self-model</h2></div>
     <p><a class="quiet-link" href="/self-model">Measured capability and limitations →</a></p>
   </section>
 
-  <section class="section">
-    <div class="section-head"><h2>Build</h2></div>
+  <details class="technical-details">
+    <summary>API process and database</summary>
+    <dl class="ledger">
+      <div><dt>API mode</dt><dd>{{default .Health.Mode "unknown"}}</dd></div>
+      <div><dt>Bind</dt><dd class="mono">{{.Health.API.Bind.Host}}:{{.Health.API.Bind.Port}}{{if .Health.API.Bind.Loopback}} (loopback){{end}}</dd></div>
+      <div><dt>Database</dt><dd>{{if .Health.Database.Available}}available{{else}}unavailable{{end}} · schema {{.Health.Database.SchemaVersion}}</dd></div>
+      <div><dt>Database size</dt><dd>{{byteCount .Health.Database.DBBytes}}</dd></div>
+    </dl>
+    <details class="inline-details"><summary>Health checks</summary>
+      <table class="data-table compact">
+        <thead><tr><th>Check</th><th>OK</th><th>Detail</th></tr></thead>
+        <tbody>{{range .Health.Checks}}<tr><td>{{.Name}}</td><td>{{if .OK}}yes{{else}}no{{end}}</td><td class="mono">{{jsonPretty .Detail}}</td></tr>{{end}}</tbody>
+      </table>
+    </details>
+  </details>
+
+  <details class="technical-details">
+    <summary>Model (reported)</summary>
+    <p class="small">Metadata from the last status export. The observatory does not poll the model server.</p>
+    <pre class="console">{{jsonPretty .Metrics.Model}}</pre>
+  </details>
+
+  <details class="technical-details">
+    <summary>Capabilities and limitations</summary>
+    {{with .Capabilities}}
+    <ul class="prose-list">{{range .Limitations}}<li>{{.}}</li>{{end}}</ul>
+    {{else}}<p class="quiet-empty">Capability report unavailable.</p>{{end}}
+  </details>
+
+  <details class="technical-details">
+    <summary>Metrics</summary>
+    <div class="status-metrics">
+      <details class="inline-details"><summary>API process</summary><pre class="console">{{jsonPretty .Metrics.API}}</pre></details>
+      <details class="inline-details"><summary>Database</summary><pre class="console">{{jsonPretty .Metrics.Database}}</pre></details>
+      <details class="inline-details"><summary>Gochu</summary><pre class="console">{{jsonPretty .Metrics.Gochu}}</pre></details>
+      <details class="inline-details"><summary>Host resources</summary><pre class="console">{{jsonPretty .Metrics.Resources}}</pre></details>
+    </div>
+  </details>
+
+  <details class="technical-details">
+    <summary>Build</summary>
     <dl class="ledger">
       <div><dt>Observatory</dt><dd class="mono">{{.Version}}</dd></div>
       <div><dt>Commit</dt><dd class="mono">{{.Commit}}</dd></div>
     </dl>
-  </section>
+  </details>
 </main>
 {{template "footer" .}}{{end}}

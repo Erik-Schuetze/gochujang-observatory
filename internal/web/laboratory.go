@@ -19,26 +19,26 @@ type AdHocRun struct {
 
 type LaboratoryPage struct {
 	Base
-	Experiments   []gochu.Experiment
-	Runs          []gochu.ExperimentRun
-	Artifacts     []gochu.Artifact
-	Predictions   []gochu.Prediction
-	AdHoc         []AdHocRun
-	OpenQuestion  *gochu.Question
-	NextStep      string
-	NextStepModel bool
+	Featured    *ExperimentView
+	Experiments []ExperimentView
+	Runs        []RunView
+	Artifacts   []gochu.Artifact
+	Predictions []PredictionView
+	AdHoc       []AdHocRun
 }
 
 type ExperimentPage struct {
 	Base
 	Experiment gochu.Experiment
-	Runs       []gochu.ExperimentRun
+	Conclusion string
+	Result     ExperimentResultView
+	Runs       []RunView
 	Artifacts  []gochu.Artifact
 }
 
 type ArtifactPage struct {
 	Base
-	Artifact gochu.Artifact
+	View ArtifactView
 }
 
 func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +51,6 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 		artifacts   []gochu.Artifact
 		predictions []gochu.Prediction
 		adHocSteps  []gochu.Step
-		current     gochu.Current
 		meta        cache.Meta
 	)
 	g, gctx := errgroup.WithContext(ctx)
@@ -90,15 +89,9 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
-	g.Go(func() error {
-		v, m, err := s.loadCurrent(gctx)
-		if err == nil {
-			current, meta = v, pick(meta, m)
-		}
-		return nil
-	})
 	_ = g.Wait()
 
+	sessions := s.sessionMap(ctx)
 	adhoc := make([]AdHocRun, 0, len(adHocSteps))
 	for _, st := range adHocSteps {
 		detail, _, err := s.loadStep(ctx, st.ID)
@@ -106,31 +99,47 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		var sess *gochu.Session
-		if v, ok := s.sessionMap(ctx)[st.SessionID]; ok {
+		if v, ok := sessions[st.SessionID]; ok {
 			sess = &v
 		}
 		adhoc = append(adhoc, AdHocRun{Step: detail, Session: sess, Detail: gochu.ParseStepDetail(detail)})
 	}
 
-	nextStep := ""
-	nextModel := false
-	if current.LatestEpisode != nil && current.LatestEpisode.CausalSummary != nil {
-		nextStep = *current.LatestEpisode.CausalSummary
-		nextModel = !HasTag(current.LatestEpisode.Tags, "harness-generated")
+	titles := make(map[string]string, len(experiments))
+	experimentViews := make([]ExperimentView, 0, len(experiments))
+	for _, e := range experiments {
+		conclusion, has := experimentConclusion(e)
+		titles[e.ID] = e.Title
+		experimentViews = append(experimentViews, ExperimentView{Experiment: e, Conclusion: conclusion, HasConclusion: has})
+	}
+	runViews := make([]RunView, 0, len(runs))
+	for _, run := range runs {
+		runViews = append(runViews, RunView{
+			Run:           run,
+			ExperimentID:  run.ExperimentID,
+			ExperimentRef: titles[run.ExperimentID],
+		})
+	}
+	predictionViews := make([]PredictionView, 0, len(predictions))
+	for _, p := range predictions {
+		predictionViews = append(predictionViews, PredictionView{Prediction: p, Summary: predictionSummary(p.Expected)})
+	}
+	var featured *ExperimentView
+	if e := featuredExperiment(experiments); e != nil {
+		conclusion, has := experimentConclusion(*e)
+		featured = &ExperimentView{Experiment: *e, Conclusion: conclusion, HasConclusion: has}
 	}
 
-	base := s.base(r, "/laboratory", "Workshop — gochu.", "Gochu's frozen experiments, ad hoc tool runs, artifacts and pre-registered predictions.")
+	base := s.base(r, "/laboratory", "Workshop — gochu.", "Frozen experiments, pre-registered predictions and the artifacts they produce.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "laboratory", LaboratoryPage{
-		Base:          base,
-		Experiments:   experiments,
-		Runs:          runs,
-		Artifacts:     artifacts,
-		Predictions:   predictions,
-		AdHoc:         adhoc,
-		OpenQuestion:  current.ActiveQuestion,
-		NextStep:      nextStep,
-		NextStepModel: nextModel,
+		Base:        base,
+		Featured:    featured,
+		Experiments: experimentViews,
+		Runs:        runViews,
+		Artifacts:   artifacts,
+		Predictions: predictionViews,
+		AdHoc:       adhoc,
 	})
 }
 
@@ -166,9 +175,21 @@ func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	runViews := make([]RunView, 0, len(runs.Items))
+	for _, run := range runs.Items {
+		runViews = append(runViews, RunView{Run: run, ExperimentID: exp.ID, ExperimentRef: exp.Title})
+	}
+	conclusion, _ := experimentConclusion(exp)
 	base := s.base(r, "/laboratory/experiments/"+id, exp.Title+" — gochu.", truncatePlain(exp.Title, 155))
 	base.Freshness = s.freshness(ctx, meta)
-	s.render(w, r, "experiment", ExperimentPage{Base: base, Experiment: exp, Runs: runs.Items, Artifacts: artifacts})
+	s.render(w, r, "experiment", ExperimentPage{
+		Base:       base,
+		Experiment: exp,
+		Conclusion: conclusion,
+		Result:     experimentResultView(exp.Result),
+		Runs:       runViews,
+		Artifacts:  artifacts,
+	})
 }
 
 func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
@@ -188,7 +209,8 @@ func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadGateway, "The artifact could not be loaded.")
 		return
 	}
-	base := s.base(r, "/laboratory/artifacts/"+id, a.Name+" — gochu.", "A registered Gochu artifact.")
+	view := s.artifactView(ctx, a)
+	base := s.base(r, "/laboratory/artifacts/"+id, a.Name+" — gochu.", view.Summary+" registered in Gochu's workshop.")
 	base.Freshness = s.freshness(ctx, meta)
-	s.render(w, r, "artifact", ArtifactPage{Base: base, Artifact: a})
+	s.render(w, r, "artifact", ArtifactPage{Base: base, View: view})
 }

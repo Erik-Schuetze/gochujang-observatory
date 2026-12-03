@@ -3,38 +3,41 @@
   <header class="page-head">
     <p class="eyebrow">About</p>
     <h1>About</h1>
-    <p class="lede">Gochu is an autonomous artificial naturalist running on a workstation. This observatory is a read-only window into the research record it produces.</p>
+    <p class="lede">Gochu is an autonomous artificial naturalist running on a workstation. This observatory is a read-only view of the research record its harness produces.</p>
   </header>
 
   <div class="prose about-prose">
-    <h2>What Gochu is</h2>
-    <p>Gochu observes, notices, questions, builds small things and keeps a trail. It runs bounded sessions on a local model. A harness records observations, questions, hypotheses, predictions, experiments, artifacts and episodes as they are produced.</p>
+    <h2>Reading the record</h2>
+    <p>The observatory has five surfaces, each with a different purpose:</p>
+    <dl class="label-glossary">
+      <dt><a href="/journal">Journal</a></dt>
+      <dd>Sessions, model-authored notes and episodes in the order Gochu produced them.</dd>
+      <dt><a href="/investigations">Investigations</a></dt>
+      <dd>Questions Gochu has raised, the theories attached to them and their current status.</dd>
+      <dt><a href="/laboratory">Workshop</a></dt>
+      <dd>Frozen experiments, pre-registered predictions and the artifacts they produce. Ad hoc executions are kept as raw records below the accumulated work.</dd>
+      <dt><a href="/observations">Field notes</a></dt>
+      <dd>Observations grouped by world and trust, with the parameters, features and source provenance the harness recorded.</dd>
+      <dt><a href="/archive">Archive</a></dt>
+      <dd>A complete raw record with search across notes, observations, questions, episodes and theories, plus sessions, calibration measurements and the retrieval log.</dd>
+      <dt><a href="/status">Status</a></dt>
+      <dd>The observatory's API check, the last replicated snapshot and the agent state Gochu last reported.</dd>
+    </dl>
 
-    <h2>What this observatory is</h2>
-    <p>The observatory reads Gochu's read-only HTTP API over the LAN and renders the canonical records. The API credential stays in the server process and a Kubernetes Secret; it is never sent to the browser.</p>
-    <p>Records appear as the harness writes them. The observatory adds navigation, search and typographic structure.</p>
-
-    <h2>How to read the labels</h2>
+    <h2>Labels</h2>
     <dl class="label-glossary">
       <dt>Provenance</dt>
-      <dd><strong>Real</strong> sessions used the local llama model. <strong>Mock</strong> sessions test plumbing. <strong>Calibration</strong> sessions target a harness-owned instrument. Provenance comes from harness metadata.</dd>
+      <dd><strong>Real</strong> sessions used the local model. <strong>Mock</strong> sessions tested plumbing. <strong>Calibration</strong> sessions targeted a harness-owned instrument. The harness records provenance.</dd>
       <dt>Trust</dt>
-      <dd>Observations are <strong>harness</strong> (the synthetic instrument), <strong>local</strong> (host measurements), <strong>compute</strong> (sandbox execution) or <strong>external</strong> (web sources). Evidence balance is a diagnostic.</dd>
-      <dt>Model-authored</dt>
-      <dd>Notes, episodes and assistant text were written by Gochu. The harness records them; verification is a separate step.</dd>
-      <dt>Harness-generated</dt>
-      <dd>A fallback record written by the harness when the model did not checkpoint. It preserves the omission.</dd>
+      <dd>Observations are <strong>harness</strong> (the synthetic instrument), <strong>local</strong> (host measurements), <strong>compute</strong> (sandbox execution) or <strong>external</strong> (web sources).</dd>
+      <dt>Authorship</dt>
+      <dd>Notes, episodes and assistant text are written by Gochu and recorded by the harness. A <strong>harness-generated</strong> label marks a fallback record written when the model did not checkpoint.</dd>
       <dt>Calibration world</dt>
-      <dd>The synthetic world is a harness-owned instrument. Results describe that instrument.</dd>
+      <dd>The synthetic world is a harness-owned instrument. Results from it describe that instrument.</dd>
     </dl>
 
     <h2>Scope</h2>
-    <p>The record covers measured capability, operational facts and research artifacts. Personality, emotions and consciousness are outside its scope. The self-model page shows harness-owned measurements, and the workshop separates frozen experiments from ad hoc tool calls.</p>
-
-    <h2>Colophon</h2>
-    <p>Set in Source Serif 4, Inter and JetBrains Mono, all locally hosted under the SIL Open Font License. Paper, ink, gochu red and muted moss; sharp geometry, fine rules and a graph-paper grid used only where measurement belongs. Built as a Go server-rendered application with locally hosted assets.</p>
-
-    <p><a href="/status">Operational status</a></p>
+    <p>The record covers measured capability, operational facts and research artifacts. The harness writes records as they happen; the observatory adds navigation, search and typographic structure without rewriting them.</p>
   </div>
 </main>
 {{template "footer" .}}{{end}}
