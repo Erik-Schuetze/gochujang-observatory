@@ -44,7 +44,7 @@ func (s *Server) apiLive(w http.ResponseWriter, r *http.Request) {
 	_ = g.Wait()
 	latency := time.Since(start)
 
-	fresh := Freshness(cmeta)
+	fresh := s.freshness(ctx, cmeta)
 	ops := BuildOps(health, &current, fresh)
 	upstreamOK := fresh.Source == "live" || fresh.Source == "fresh"
 
@@ -86,6 +86,7 @@ func (s *Server) apiLive(w http.ResponseWriter, r *http.Request) {
 		"detail":      ops.Detail,
 		"active":      ops.Active,
 		"source":      fresh.Source,
+		"replica":     fresh.IsReplica,
 		"checked_at":  formatLiveTime(cmeta.FetchedAt),
 		"reported_at": current.StatusExport.GeneratedAt,
 		"stale":       current.StatusExport.Stale,
@@ -96,6 +97,18 @@ func (s *Server) apiLive(w http.ResponseWriter, r *http.Request) {
 		"latency_ms":  latency.Milliseconds(),
 		"session":     liveSession(current.Session),
 		"error_class": liveErrorClass(cerr, cmeta),
+	}
+	if fresh.Sync != nil {
+		resp["replication"] = map[string]any{
+			"mode":          fresh.Sync.Mode,
+			"available":     fresh.Sync.Available,
+			"stale":         fresh.Sync.Stale,
+			"generation_id": fresh.Sync.GenerationID,
+			"sequence":      fresh.Sync.Sequence,
+			"received_at":   fresh.Sync.ReceivedAt,
+			"age_seconds":   fresh.Sync.AgeSeconds,
+			"status":        "replicated",
+		}
 	}
 	s.writeJSON(w, r, http.StatusOK, resp)
 }

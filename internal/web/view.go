@@ -75,18 +75,23 @@ func newBase(path, title, description, version, commit, assetVer string) Base {
 }
 
 type FreshnessView struct {
-	Source   string
-	Label    string
-	Detail   string
-	Checked  string
-	Reported string
-	Age      string
-	IsCached bool
-	IsLive   bool
+	Source    string
+	Class     string
+	Label     string
+	Detail    string
+	Checked   string
+	Reported  string
+	Age       string
+	IsCached  bool
+	IsLive    bool
+	IsReplica bool
+	Sync      *gochu.Sync
+	LastSync  string
+	SyncAge   string
 }
 
 func Freshness(meta cache.Meta) FreshnessView {
-	f := FreshnessView{Source: meta.Source}
+	f := FreshnessView{Source: meta.Source, Class: meta.Source}
 	f.Checked = DateTime(meta.FetchedAt.Format(time.RFC3339))
 	f.Reported = DateTime(meta.GeneratedAt)
 	f.Age = Relative(meta.FetchedAt.Format(time.RFC3339))
@@ -113,6 +118,53 @@ func Freshness(meta cache.Meta) FreshnessView {
 		}
 	}
 	return f
+}
+
+// FreshnessWith layers replica metadata onto the normal fetch freshness. In
+// replica mode the data is never presented as live Gochu activity: it is a
+// replicated snapshot with a last-successful-sync time and a staleness flag.
+func FreshnessWith(meta cache.Meta, sync *gochu.Sync) FreshnessView {
+	f := Freshness(meta)
+	if sync == nil || !strings.EqualFold(sync.Mode, "replica") {
+		return f
+	}
+	f.IsReplica = true
+	f.Sync = sync
+	f.LastSync = DateTime(sync.ReceivedAt)
+	f.SyncAge = syncAgeLabel(sync)
+	if f.IsCached {
+		f.Class = "cached"
+		f.Label = "Cached view"
+		f.Detail = "The in-cluster API is unreachable. Last successful sync " + f.LastSync + "."
+		return f
+	}
+	if !sync.Available {
+		f.Class = "replica-stale"
+		f.Label = "No replication"
+		f.Detail = "No research snapshot has been received from Gochu yet."
+		return f
+	}
+	if sync.Stale {
+		f.Class = "replica-stale"
+		f.Label = "Replication stale"
+		f.Detail = "No successful publication for " + f.SyncAge + ". Last sync " + f.LastSync +
+			"; snapshot created " + DateTime(sync.SnapshotCreatedAt) + "."
+		return f
+	}
+	f.Class = "replica"
+	f.Label = "Replicated"
+	f.Detail = "Last successful sync " + f.SyncAge + " ago (" + f.LastSync + ")."
+	return f
+}
+
+func syncAgeLabel(s *gochu.Sync) string {
+	if s == nil {
+		return ""
+	}
+	if s.ReceivedAt != "" {
+		return Relative(s.ReceivedAt)
+	}
+	return fmt.Sprintf("%.0f s", s.AgeSeconds)
 }
 
 func upstreamErrorLabel(err error) string {
@@ -150,6 +202,11 @@ type OpsView struct {
 }
 
 func BuildOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView) OpsView {
+	// Replica mode is a data-delivery boundary: the platform is never reported
+	// as currently running, only as a replicated snapshot plus last-known state.
+	if sync := replicaSync(health, current, fresh); sync != nil {
+		return buildReplicaOps(health, current, fresh, sync)
+	}
 	if fresh.IsCached || fresh.Source == "" {
 		detail := "Showing the last successful snapshot; current activity is unknown."
 		if current != nil && current.Session != nil {
@@ -203,6 +260,70 @@ func BuildOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView)
 	}
 	detail := "Last session ended " + DateTime(deref(session.EndedAt)) + " · " + StatusLabel(session.Status) + "."
 	return OpsView{Code: "idle", Label: "Idle", Detail: detail, Since: deref(session.EndedAt)}
+}
+
+func replicaSync(health *gochu.Health, current *gochu.Current, fresh FreshnessView) *gochu.Sync {
+	if fresh.Sync != nil && strings.EqualFold(fresh.Sync.Mode, "replica") {
+		return fresh.Sync
+	}
+	if health != nil && health.Sync != nil &&
+		(strings.EqualFold(health.Mode, "replica") || strings.EqualFold(health.Sync.Mode, "replica")) {
+		return health.Sync
+	}
+	if current != nil && current.Sync != nil &&
+		(strings.EqualFold(current.Mode, "replica") || strings.EqualFold(current.Sync.Mode, "replica")) {
+		return current.Sync
+	}
+	return nil
+}
+
+func buildReplicaOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView, sync *gochu.Sync) OpsView {
+	lastState, lastAt := "", ""
+	if health != nil {
+		lastState = health.Gochu.LastReportedState
+		lastAt = health.Gochu.LastReportedAt
+		if lastState == "" && !strings.EqualFold(health.Gochu.State, "unknown") {
+			lastState = health.Gochu.State
+		}
+		if lastAt == "" {
+			lastAt = health.Gochu.StatusExport.GeneratedAt
+		}
+	}
+	if lastState == "" && current != nil {
+		if current.Session != nil {
+			lastState = current.Session.Status
+		}
+		if lastAt == "" {
+			lastAt = current.StatusExport.GeneratedAt
+		}
+	}
+	if lastState == "" {
+		lastState = "unknown"
+	}
+	activity := "Last known Gochu state: " + StatusLabel(lastState)
+	if lastAt != "" {
+		activity += " · " + DateTime(lastAt)
+	}
+
+	if sync == nil || !sync.Available {
+		return OpsView{Code: "replication-unavailable", Label: "No replication",
+			Detail: "No research snapshot has been received from Gochu yet."}
+	}
+	age := syncAgeLabel(sync)
+	if sync.Stale {
+		return OpsView{Code: "replication-stale", Label: "Replication stale",
+			Detail: "Last successful sync " + DateTime(sync.ReceivedAt) + " (" + age + " ago). " + activity + ".",
+			Since:  sync.ReceivedAt}
+	}
+	label := "Replicated"
+	if sync.AgeSeconds >= 0 && sync.AgeSeconds < 120 {
+		label = "Recently synchronized"
+	}
+	detail := "Last successful sync " + age + " ago (" + DateTime(sync.ReceivedAt) + "). " + activity + "."
+	if fresh.IsCached {
+		detail = "The in-cluster API is unreachable; showing cached data. " + detail
+	}
+	return OpsView{Code: "replicated", Label: label, Detail: detail, Since: sync.ReceivedAt}
 }
 
 func StatusLabel(s string) string {
@@ -838,6 +959,7 @@ type StatusPage struct {
 	StatusData      *gochu.StatusData
 	Metrics         *gochu.Metrics
 	Capabilities    *gochu.Capabilities
+	Sync            *gochu.Sync
 	Cache           cache.Stats
 	UpstreamLatency time.Duration
 	LastError       string

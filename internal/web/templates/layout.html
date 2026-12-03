@@ -54,7 +54,7 @@
 
 {{define "freshness"}}
 {{if .Source}}
-<div class="freshness freshness-{{.Source}}" role="status">
+<div class="freshness freshness-{{if .Class}}{{.Class}}{{else}}{{.Source}}{{end}}" role="status">
   <span class="freshness-dot" aria-hidden="true"></span>
   <span class="freshness-label">{{.Label}}</span>
   <span class="freshness-detail">{{.Detail}}</span>
