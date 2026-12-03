@@ -28,6 +28,16 @@ type ArchivePage struct {
 	SessionGroups     []SessionGroup
 	ObservationGroups []ObservationGroup
 	Stats             []ArchiveStat
+
+	// Sources is the secondary /v1/sources panel. It is nil when the API does
+	// not serve the aggregate (older instances), not when it is empty.
+	Sources      *gochu.SourceBreakdown
+	SourcesScope string
+
+	// Workshop records recorded in mock or calibration sessions. They stay out
+	// of the journal and workshop index but remain reachable here.
+	ArchivedExperiments []gochu.Experiment
+	ArchivedArtifacts   []gochu.Artifact
 }
 
 type SearchResult struct {
@@ -54,9 +64,14 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		notes        []gochu.Note
 		sessions     []gochu.Session
 		observations []gochu.Observation
+		experiments  []gochu.Experiment
+		artifacts    []gochu.Artifact
 		search       *gochu.MemorySearch
+		sources      *gochu.SourceBreakdown
 		meta         cache.Meta
 	)
+	includeMock := true
+	includeSynthetic := true
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
 		v, m, err := s.loadMemory(gctx)
@@ -80,7 +95,7 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadNotes(gctx, gochu.NoteQuery{ListOptions: gochu.ListOptions{Limit: 100}})
+		v, _, err := s.loadNotes(gctx, gochu.NoteQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			notes = v.Items
 		}
@@ -94,9 +109,36 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{ListOptions: gochu.ListOptions{Limit: 500, Order: "desc"}})
+		v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{
+			ListOptions:      gochu.ListOptions{Limit: 500, Order: "desc"},
+			IncludeMock:      &includeMock,
+			IncludeSynthetic: &includeSynthetic,
+		})
 		if err == nil {
 			observations = v.Items
+		}
+		return nil
+	})
+	g.Go(func() error {
+		if v, _, err := s.loadExperiments(gctx, gochu.ExperimentQuery{ListOptions: gochu.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
+			experiments = v.Items
+		}
+		return nil
+	})
+	g.Go(func() error {
+		if v, _, err := s.loadArtifacts(gctx, gochu.ArtifactQuery{ListOptions: gochu.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
+			artifacts = v.Items
+		}
+		return nil
+	})
+	g.Go(func() error {
+		// The archive panel deliberately includes mock and calibration rows so
+		// the provenance ledger describes the whole record.
+		v, _, err := s.loadSources(gctx, gochu.SourceQuery{IncludeMock: true, IncludeSynthetic: true, Limit: 10})
+		if err == nil {
+			sources = &v
+		} else if !gochu.IsNotFound(err) {
+			return nil
 		}
 		return nil
 	})
@@ -133,24 +175,35 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	sessionIndex := make(map[string]gochu.Session, len(sessions))
+	for _, session := range sessions {
+		sessionIndex[session.ID] = session
+	}
+	archivedExperiments := filterArchivalExperiments(experiments, sessionIndex)
+	archivedArtifacts := filterArchivalArtifacts(artifacts, sessionIndex)
+
 	base := s.base(r, "/archive", "Archive — gochu.", "Search the complete record and browse raw sessions, observations, calibration measurements and retrieval history.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "archive", ArchivePage{
-		Base:              base,
-		Memory:            memory,
-		Search:            search,
-		Skills:            skills,
-		Retrieval:         retrieval,
-		Notes:             notes,
-		Sessions:          sessions,
-		Observations:      observations,
-		Query:             query,
-		Kinds:             kinds,
-		Results:           results,
-		SearchUnavailable: query != "" && search == nil,
-		SessionGroups:     archiveSessionGroups(sessions),
-		ObservationGroups: archiveObservationGroups(observations),
-		Stats:             archiveStats(sessions, observations, notes, retrieval),
+		Base:                base,
+		Memory:              memory,
+		Search:              search,
+		Skills:              skills,
+		Retrieval:           retrieval,
+		Notes:               notes,
+		Sessions:            sessions,
+		Observations:        observations,
+		Query:               query,
+		Kinds:               kinds,
+		Results:             results,
+		SearchUnavailable:   query != "" && search == nil,
+		SessionGroups:       archiveSessionGroups(sessions),
+		ObservationGroups:   archiveObservationGroups(observations, sessionIndex),
+		Stats:               archiveStats(sessions, observations, notes, retrieval),
+		Sources:             sources,
+		SourcesScope:        sourcesScopeLabel(sources),
+		ArchivedExperiments: archivedExperiments,
+		ArchivedArtifacts:   archivedArtifacts,
 	})
 }
 

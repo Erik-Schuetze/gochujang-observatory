@@ -1,8 +1,9 @@
 {{define "observation"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap record-page">
   <header class="page-head">
-    <p class="eyebrow">Field note · {{.View.WorldName}} · {{trust .View.Obs.Trust}}</p>
+    <p class="eyebrow">Field note · {{.View.WorldName}} · {{trust .View.Obs.Trust}}{{if .View.Mock}} · mock session{{end}}</p>
     <h1>{{.View.Headline}}</h1>
+    {{if .View.Mock}}<p class="calibration-note"><span class="entry-type">Mock session</span> This observation was recorded during a scripted plumbing test and is kept in the archive.</p>{{end}}
     {{with .View.Obs.Action}}<p class="lede">Action: {{.}}</p>{{end}}
     {{template "freshness" .Freshness}}
   </header>
@@ -18,8 +19,28 @@
       <section class="section">
         <div class="section-head"><h2>Source</h2></div>
         <dl class="meta-ledger provenance">
-          {{range .View.Provenance}}<div><dt>{{.Label}}</dt><dd>{{if .Href}}<a href="{{.Href}}" rel="noreferrer">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd></div>{{end}}
+          {{range .View.Provenance}}<div><dt>{{.Label}}</dt><dd>{{if .Href}}<a href="{{.Href}}" rel="noopener noreferrer">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd></div>{{end}}
         </dl>
+      </section>
+      {{end}}
+
+      {{if .View.Sources}}
+      <section class="section">
+        <div class="section-head"><h2>Search sources</h2><span class="count">{{len .View.Sources}}</span></div>
+        <p class="section-intro">Results recorded with this search observation, in the order the harness received them.</p>
+        <ol class="source-list">
+          {{range .View.Sources}}
+          <li class="source-item">
+            <div class="source-head">
+              {{if .HasRank}}<span class="source-rank">{{.Rank}}</span>{{end}}
+              {{if .Href}}<a href="{{.Href}}" rel="noopener noreferrer">{{default .Title .URL}}</a>{{else}}<span>{{default .Title .URL}}</span>{{end}}
+            </div>
+            {{if and .Href .Title}}<p class="source-url mono">{{.URL}}</p>{{end}}
+            {{with .Snippet}}<p class="source-snippet">{{.}}</p>{{end}}
+            {{if or .Engine .RetrievedAt}}<p class="source-meta">{{with .Engine}}{{.}}{{end}}{{if and .Engine .RetrievedAt}} · {{end}}{{with .RetrievedAt}}retrieved {{.}}{{end}}</p>{{end}}
+          </li>
+          {{end}}
+        </ol>
       </section>
       {{end}}
 
@@ -53,6 +74,8 @@
         <dl class="meta-ledger">
           <div><dt>Observation ID</dt><dd class="mono">{{.View.Obs.ID}}</dd></div>
           {{with .View.Obs.ContentHash}}<div><dt>Content hash</dt><dd class="mono hash">{{.}}</dd></div>{{end}}
+          {{with .View.HTTPStatus}}<div><dt>HTTP status</dt><dd class="mono">{{.}}</dd></div>{{end}}
+          {{with .View.Obs.RawSHA256}}<div><dt>Raw SHA-256</dt><dd class="mono hash">{{.}}</dd></div>{{end}}
         </dl>
       </details>
       <p><a class="quiet-link" href="/observations?world={{queryEscape .View.Obs.World}}&action={{queryEscape .View.Obs.Action}}{{with .View.Obs.SessionID}}&session_id={{queryEscape (deref .)}}{{end}}">Same world and action →</a></p>

@@ -48,6 +48,61 @@
     {{end}}
   </section>
 
+  {{with .Sources}}
+  <section class="section archive-sources">
+    <div class="section-head"><h2>Source activity</h2><span class="count">{{.ObservationCount}} observations</span></div>
+    <p class="section-note">Derived from recorded observation provenance. Frequency reflects fetch activity, not editorial importance.{{with $.SourcesScope}} Scope: {{.}}.{{end}}</p>
+    <div class="archive-source-grid">
+      <div>
+        <p class="eyebrow">Domains</p>
+        {{if .Domains}}<ul class="plain-list">{{range .Domains}}<li><span class="mono">{{.Label}}</span> <span class="count">{{.Count}}</span></li>{{end}}</ul>{{else}}<p class="quiet-empty">No domains recorded.</p>{{end}}
+      </div>
+      <div>
+        <p class="eyebrow">Search engines</p>
+        {{if .Engines}}<ul class="plain-list">{{range .Engines}}<li><span>{{.Label}}</span> <span class="count">{{.Count}}</span></li>{{end}}</ul>{{else}}<p class="quiet-empty">No engines recorded.</p>{{end}}
+      </div>
+      <div>
+        <p class="eyebrow">Recorded sources</p>
+        {{if .Sources}}<ul class="plain-list">{{range .Sources}}<li><span class="mono">{{.Label}}</span> <span class="count">{{.Count}}</span></li>{{end}}</ul>{{else}}<p class="quiet-empty">No sources recorded.</p>{{end}}
+      </div>
+    </div>
+    <dl class="meta-ledger">
+      <div><dt>Cache hits</dt><dd>{{.CacheHits}}</dd></div>
+      <div><dt>PDF documents</dt><dd>{{.PDFDocuments}}</dd></div>
+      <div><dt>Observations counted</dt><dd>{{.ObservationCount}}</dd></div>
+    </dl>
+  </section>
+  {{end}}
+
+  {{if or .ArchivedExperiments .ArchivedArtifacts}}
+  <section class="section">
+    <div class="section-head"><h2>Archived workshop records</h2><span class="count">{{add (len .ArchivedExperiments) (len .ArchivedArtifacts)}}</span></div>
+    <p class="section-note">Experiments and artifacts recorded in mock or calibration sessions. They are kept here as raw record and are not promoted to the workshop index.</p>
+    {{if .ArchivedExperiments}}
+    <h3 class="subhead">Experiments</h3>
+    <ul class="record-list">
+      {{range .ArchivedExperiments}}
+      <li>
+        <p class="entry-kicker"><span class="entry-type">Mock or calibration session</span> {{kindLabel .Mode}} · {{status .Status}}{{with .CreatedAt}} · <time datetime="{{.}}">{{dateShort .}}</time>{{end}}</p>
+        <p><a href="/laboratory/experiments/{{.ID}}">{{.Title}}</a></p>
+      </li>
+      {{end}}
+    </ul>
+    {{end}}
+    {{if .ArchivedArtifacts}}
+    <h3 class="subhead">Artifacts</h3>
+    <ul class="record-list">
+      {{range .ArchivedArtifacts}}
+      <li>
+        <p class="entry-kicker"><span class="entry-type">Mock or calibration session</span> {{humanize .Kind}}{{with .CreatedAt}} · <time datetime="{{.}}">{{dateShort .}}</time>{{end}}</p>
+        <p><a href="/laboratory/artifacts/{{.ID}}">{{.Name}}</a> <span class="small mono">{{default (deref .ContentType) (default .File.ContentType "file")}}</span>{{with .Source}} <span class="small">source {{.}}</span>{{end}}</p>
+      </li>
+      {{end}}
+    </ul>
+    {{end}}
+  </section>
+  {{end}}
+
   <section class="section">
     <div class="section-head"><h2>Sessions</h2><span class="count">{{len .Sessions}}</span></div>
     {{if .SessionGroups}}
@@ -88,7 +143,7 @@
             {{range .Items}}
             <tr>
               <td><time datetime="{{.Obs.CreatedAt}}">{{dateShort .Obs.CreatedAt}}</time></td>
-              <td><a href="/observations/{{.Obs.ID}}">{{.Headline}}</a></td>
+              <td><a href="/observations/{{.Obs.ID}}">{{.Headline}}</a>{{if .Mock}} <span class="tag">mock</span>{{end}}</td>
               <td>{{default .Obs.Action "—"}}</td>
               <td>{{trust .Obs.Trust}}</td>
             </tr>

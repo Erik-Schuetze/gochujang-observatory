@@ -81,7 +81,12 @@
           {{range .Artifacts}}
           <li class="artifact-item">
             <div class="artifact-item-main"><a href="/laboratory/artifacts/{{.ID}}">{{.Name}}</a><span class="tag">{{humanize .Kind}}</span></div>
-            <div class="artifact-item-meta"><span class="mono">{{default .File.ContentType "file"}}</span><span>{{with .Size}}{{byteCount (derefInt64 .)}}{{else}}—{{end}}</span></div>
+            <div class="artifact-item-meta">
+              <span class="mono">{{default (deref .ContentType) (default .File.ContentType "file")}}</span>
+              {{with .Source}}<span>source {{.}}</span>{{end}}
+              {{with .StepID}}<a href="/activity/{{.}}">step {{.}}</a>{{end}}
+              <span>{{with .Size}}{{byteCount (derefInt64 .)}}{{else}}—{{end}}</span>
+            </div>
           </li>
           {{end}}
         </ul>
@@ -103,6 +108,7 @@
         <div><dt>Code hash</dt><dd class="mono hash">{{.Experiment.CodeHash}}</dd></div>
         {{with .Experiment.QuestionID}}<div><dt>Question</dt><dd><a href="/investigations/{{.}}">{{shortID .}}</a></dd></div>{{end}}
         {{with .Experiment.PredictionID}}<div><dt>Prediction</dt><dd class="mono">{{shortID .}}</dd></div>{{end}}
+        {{if .Preregistered}}<div><dt>Preregistration</dt><dd>cites a recorded prediction</dd></div>{{end}}
         <div><dt>Recorded</dt><dd><time datetime="{{.Experiment.CreatedAt}}">{{dateTime .Experiment.CreatedAt}}</time></dd></div>
       </dl>
       <p class="rail-note">The harness freezes the protocol and code hash before a run; the recorded result belongs to that frozen copy.</p>

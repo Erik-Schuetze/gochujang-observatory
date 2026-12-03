@@ -13,48 +13,13 @@ import (
 	"io"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
 )
 
 // ------------------------------------------------------------- laboratory view
-
-// The editorial-notebook and editorial-workshop branches each shaped these
-// shared view types to their own pages. The merged type is their union:
-// workshop pages read Conclusion/HasConclusion, Run and Prediction/Summary,
-// while dossier pages read the pre-formatted run and prediction fields.
-type ExperimentView struct {
-	Experiment    gochu.Experiment
-	Conclusion    string
-	HasConclusion bool
-	Runs          []RunView
-}
-
-type RunView struct {
-	Run           gochu.ExperimentRun
-	ExperimentID  string
-	ExperimentRef string
-	ID            string
-	Status        string
-	ExitCode      string
-	Seed          string
-	Wall          string
-	Metrics       json.RawMessage
-}
-
-type PredictionView struct {
-	Prediction gochu.Prediction
-	Summary    string
-	ID         string
-	Target     string
-	Expected   string
-	Tolerance  string
-	Resolution string
-	Error      string
-	Resolved   bool
-	Heldout    bool
-}
 
 // featuredExperiment picks the experiment the workshop should lead with. A
 // recorded conclusion takes precedence; otherwise the most recent experiment is
@@ -84,14 +49,6 @@ func featuredExperiment(items []gochu.Experiment) *gochu.Experiment {
 		}
 	}
 	return best
-}
-
-func experimentConclusion(e gochu.Experiment) (string, bool) {
-	if e.Conclusion == nil {
-		return "", false
-	}
-	s := strings.TrimSpace(*e.Conclusion)
-	return s, s != ""
 }
 
 // predictionSummary renders the expected payload as a short human phrase
@@ -247,9 +204,15 @@ type ArtifactView struct {
 	Class       string // image, markdown, code, json, csv, text, binary, unavailable
 	Language    string
 	ContentType string
-	Summary     string
-	Bytes       int64
-	Inline      bool
+	// RecordedContentType is the value stored at registration; ContentType is
+	// what the observatory resolved for presentation. They may differ.
+	RecordedContentType string
+	Source              string
+	StepID              string
+	StepHref            string
+	Summary             string
+	Bytes               int64
+	Inline              bool
 
 	Rendered template.HTML
 	Text     string
@@ -356,12 +319,20 @@ func (s *Server) artifactView(ctx context.Context, a gochu.Artifact) ArtifactVie
 	ct := a.File.ContentType
 	class, lang := artifactClass(a, ct)
 	v := ArtifactView{
-		Artifact:    a,
-		Class:       class,
-		Language:    lang,
-		ContentType: baseContentType(ct),
-		Bytes:       a.File.SizeOnDisk,
-		Inline:      a.File.Inline,
+		Artifact:            a,
+		Class:               class,
+		Language:            lang,
+		ContentType:         baseContentType(ct),
+		RecordedContentType: baseContentType(deref(a.ContentType)),
+		Bytes:               a.File.SizeOnDisk,
+		Inline:              a.File.Inline,
+	}
+	if a.Source != nil {
+		v.Source = strings.TrimSpace(*a.Source)
+	}
+	if a.StepID != nil {
+		v.StepID = strconv.FormatInt(*a.StepID, 10)
+		v.StepHref = "/activity/" + v.StepID
 	}
 	if v.Bytes == 0 && a.Size != nil {
 		v.Bytes = *a.Size

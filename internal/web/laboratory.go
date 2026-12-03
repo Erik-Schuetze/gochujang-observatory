@@ -29,11 +29,12 @@ type LaboratoryPage struct {
 
 type ExperimentPage struct {
 	Base
-	Experiment gochu.Experiment
-	Conclusion string
-	Result     ExperimentResultView
-	Runs       []RunView
-	Artifacts  []gochu.Artifact
+	Experiment    gochu.Experiment
+	Conclusion    string
+	Preregistered bool
+	Result        ExperimentResultView
+	Runs          []RunView
+	Artifacts     []gochu.Artifact
 }
 
 type ArtifactPage struct {
@@ -106,28 +107,26 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	titles := make(map[string]string, len(experiments))
+	runsByExperiment := make(map[string][]gochu.ExperimentRun, len(experiments))
+	for _, e := range experiments {
+		titles[e.ID] = e.Title
+	}
+	for _, run := range runs {
+		runsByExperiment[run.ExperimentID] = append(runsByExperiment[run.ExperimentID], run)
+	}
 	experimentViews := make([]ExperimentView, 0, len(experiments))
 	for _, e := range experiments {
-		conclusion, has := experimentConclusion(e)
-		titles[e.ID] = e.Title
-		experimentViews = append(experimentViews, ExperimentView{Experiment: e, Conclusion: conclusion, HasConclusion: has})
+		experimentViews = append(experimentViews, newExperimentView(e, runsByExperiment[e.ID]))
 	}
 	runViews := make([]RunView, 0, len(runs))
 	for _, run := range runs {
-		runViews = append(runViews, RunView{
-			Run:           run,
-			ExperimentID:  run.ExperimentID,
-			ExperimentRef: titles[run.ExperimentID],
-		})
+		runViews = append(runViews, newRunView(run, titles[run.ExperimentID]))
 	}
-	predictionViews := make([]PredictionView, 0, len(predictions))
-	for _, p := range predictions {
-		predictionViews = append(predictionViews, PredictionView{Prediction: p, Summary: predictionSummary(p.Expected)})
-	}
+	predictionViews := newPredictionViews(predictions)
 	var featured *ExperimentView
 	if e := featuredExperiment(experiments); e != nil {
-		conclusion, has := experimentConclusion(*e)
-		featured = &ExperimentView{Experiment: *e, Conclusion: conclusion, HasConclusion: has}
+		view := newExperimentView(*e, runsByExperiment[e.ID])
+		featured = &view
 	}
 
 	base := s.base(r, "/laboratory", "Workshop — gochu.", "Frozen experiments, pre-registered predictions and the artifacts they produce.")
@@ -160,10 +159,11 @@ func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadGateway, "The experiment could not be loaded.")
 		return
 	}
-	runs, _, _ := s.loadRuns(ctx, gochu.RunQuery{ExperimentID: id, ListOptions: gochu.ListOptions{Limit: 100}})
+	includeMock := true
+	runs, _, _ := s.loadRuns(ctx, gochu.RunQuery{ExperimentID: id, ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 	var artifacts []gochu.Artifact
 	if exp.SessionID != nil {
-		if v, _, err := s.loadArtifacts(ctx, gochu.ArtifactQuery{SessionID: *exp.SessionID, ListOptions: gochu.ListOptions{Limit: 500}}); err == nil {
+		if v, _, err := s.loadArtifacts(ctx, gochu.ArtifactQuery{SessionID: *exp.SessionID, ListOptions: gochu.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
 			for _, a := range v.Items {
 				var m struct {
 					ExperimentID string `json:"experiment_id"`
@@ -175,20 +175,17 @@ func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	runViews := make([]RunView, 0, len(runs.Items))
-	for _, run := range runs.Items {
-		runViews = append(runViews, RunView{Run: run, ExperimentID: exp.ID, ExperimentRef: exp.Title})
-	}
-	conclusion, _ := experimentConclusion(exp)
+	view := newExperimentView(exp, runs.Items)
 	base := s.base(r, "/laboratory/experiments/"+id, exp.Title+" — gochu.", truncatePlain(exp.Title, 155))
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "experiment", ExperimentPage{
-		Base:       base,
-		Experiment: exp,
-		Conclusion: conclusion,
-		Result:     experimentResultView(exp.Result),
-		Runs:       runViews,
-		Artifacts:  artifacts,
+		Base:          base,
+		Experiment:    exp,
+		Conclusion:    view.Conclusion,
+		Preregistered: view.Preregistered,
+		Result:        experimentResultView(exp.Result),
+		Runs:          view.Runs,
+		Artifacts:     artifacts,
 	})
 }
 

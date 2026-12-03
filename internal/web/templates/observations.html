@@ -59,7 +59,7 @@
         <summary class="field-note-summary">
           <span class="field-note-title">{{.Headline}}</span>
           <span class="field-note-meta">
-            <span class="field-note-tags"><span class="tag">{{.WorldName}}</span><span class="tag">{{trust .Obs.Trust}}</span></span>
+            <span class="field-note-tags"><span class="tag">{{.WorldName}}</span><span class="tag">{{trust .Obs.Trust}}</span>{{if .Mock}}<span class="tag">mock</span>{{end}}</span>
             <time class="field-note-time" datetime="{{.Obs.CreatedAt}}">{{timeShort .Obs.CreatedAt}}</time>
           </span>
         </summary>
@@ -68,7 +68,7 @@
 
           {{if .Provenance}}
           <dl class="meta-ledger provenance">
-            {{range .Provenance}}<div><dt>{{.Label}}</dt><dd>{{if .Href}}<a href="{{.Href}}" rel="noreferrer">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd></div>{{end}}
+            {{range .Provenance}}<div><dt>{{.Label}}</dt><dd>{{if .Href}}<a href="{{.Href}}" rel="noopener noreferrer">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd></div>{{end}}
           </dl>
           {{end}}
 
@@ -96,6 +96,8 @@
             <dl class="meta-ledger">
               <div><dt>Observation ID</dt><dd class="mono">{{.Obs.ID}}</dd></div>
               {{with .Obs.ContentHash}}<div><dt>Content hash</dt><dd class="mono hash">{{.}}</dd></div>{{end}}
+              {{with .HTTPStatus}}<div><dt>HTTP status</dt><dd class="mono">{{.}}</dd></div>{{end}}
+              {{with .Obs.RawSHA256}}<div><dt>Raw SHA-256</dt><dd class="mono hash">{{.}}</dd></div>{{end}}
             </dl>
           </details>
 

@@ -105,6 +105,22 @@ func TestObservationQueryValues(t *testing.T) {
 	}
 }
 
+func TestSourceQueryValues(t *testing.T) {
+	q := SourceQuery{IncludeMock: true, IncludeSynthetic: true, Limit: 10}
+	v := q.Values()
+	if v.Get("include_mock") != "true" || v.Get("include_synthetic") != "true" || v.Get("limit") != "10" {
+		t.Fatalf("unexpected source values: %v", v)
+	}
+	if q.Raw {
+		t.Fatal("raw should default off")
+	}
+	o := ObservationQuery{IncludeMock: boolPtr(true), IncludeSynthetic: boolPtr(true), Domain: "example.org", Provenance: "http"}
+	v = o.Values()
+	if v.Get("include_mock") != "true" || v.Get("include_synthetic") != "true" || v.Get("domain") != "example.org" || v.Get("provenance") != "http" {
+		t.Fatalf("unexpected observation values: %v", v)
+	}
+}
+
 func TestValidID(t *testing.T) {
 	if !ValidID("Q-34b113faab99b166") || !ValidID("OBS-b7bbfb9050afcc51") {
 		t.Fatal("valid ids rejected")

@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
@@ -101,7 +102,13 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 
 	views := make([]ObservationView, 0, end-offset)
 	for _, o := range filtered[offset:end] {
-		views = append(views, newObservationView(o))
+		view := newObservationView(o)
+		if o.SessionID != nil {
+			if session, ok := sessions[*o.SessionID]; ok {
+				view.Mock = strings.EqualFold(session.Provenance, "mock")
+			}
+		}
+		views = append(views, view)
 	}
 	worldFacets, trustFacets := observationFacets(all)
 	worldValues := make([]string, len(worldFacets))
@@ -172,6 +179,9 @@ func (s *Server) observation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	view := newObservationView(obs)
+	if session != nil && strings.EqualFold(session.Provenance, "mock") {
+		view.Mock = true
+	}
 	base := s.base(r, "/observations/"+id, "Field note — gochu.", view.Headline)
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "observation", ObservationPage{
