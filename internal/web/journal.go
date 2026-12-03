@@ -2,7 +2,6 @@ package web
 
 import (
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -29,6 +28,7 @@ type Entry struct {
 	Outcome          string
 	Meta             string
 	Count            int
+	Tier             string
 }
 
 type Filter struct {
@@ -40,15 +40,19 @@ type Filter struct {
 
 type JournalPage struct {
 	Base
-	Entries    []Entry
-	Filter     string
-	Filters    []Filter
-	Total      int
-	Offset     int
-	Limit      int
-	HasMore    bool
-	PrevOffset int
-	NextOffset int
+	Entries      []Entry
+	LogEntries   []Entry
+	ShowLog      bool
+	LogTotal     int
+	Filter       string
+	Filters      []Filter
+	Total        int
+	Offset       int
+	Limit        int
+	HasMore      bool
+	PrevOffset   int
+	NextOffset   int
+	EmptyMessage string
 }
 
 func (s *Server) journal(w http.ResponseWriter, r *http.Request) {
@@ -157,38 +161,43 @@ func (s *Server) journal(w http.ResponseWriter, r *http.Request) {
 	entries = append(entries, entriesFromRevisions(revisions, smap)...)
 	entries = append(entries, entriesFromSurprises(surprises, smap)...)
 	entries = append(entries, observationBatches(observations, smap)...)
-	sort.Slice(entries, func(i, j int) bool { return ParseTime(entries[i].Time).After(ParseTime(entries[j].Time)) })
+	journalSort(entries)
+
+	research, logEntries := classifyJournalEntries(entries)
 
 	filter := strings.TrimSpace(r.URL.Query().Get("type"))
 	if filter == "" {
 		filter = "all"
 	}
-	counts := map[string]int{"all": len(entries)}
-	for _, e := range entries {
+	if _, ok := journalFilterLabels()[filter]; !ok {
+		filter = "all"
+	}
+
+	all := make([]Entry, 0, len(research)+len(logEntries))
+	all = append(all, research...)
+	all = append(all, logEntries...)
+	journalSort(all)
+
+	counts := make(map[string]int, 8)
+	for _, e := range all {
 		counts[e.Type]++
 	}
-	filtered := entries
-	if filter != "all" {
-		filtered = filtered[:0]
-		for _, e := range entries {
+
+	var filtered []Entry
+	switch filter {
+	case "all":
+		filtered = research
+	case "log":
+		filtered = logEntries
+	default:
+		for _, e := range all {
 			if e.Type == filter {
 				filtered = append(filtered, e)
 			}
 		}
 	}
-	filters := []Filter{
-		{Key: "all", Label: "All", Count: counts["all"]},
-		{Key: "episode", Label: "Episodes", Count: counts["episode"]},
-		{Key: "question", Label: "Questions", Count: counts["question"]},
-		{Key: "note", Label: "Notes", Count: counts["note"]},
-		{Key: "observations", Label: "Observations", Count: counts["observations"]},
-		{Key: "session", Label: "Sessions", Count: counts["session"]},
-		{Key: "experiment", Label: "Experiments", Count: counts["experiment"]},
-		{Key: "artifact", Label: "Artifacts", Count: counts["artifact"]},
-	}
-	for i := range filters {
-		filters[i].Active = filters[i].Key == filter
-	}
+
+	filters := journalFilters(len(research), len(logEntries), counts, filter)
 
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 	if offset < 0 {
@@ -205,18 +214,36 @@ func (s *Server) journal(w http.ResponseWriter, r *http.Request) {
 	}
 	page := filtered[offset:end]
 
-	base := s.base(r, "/journal", "Journal — gochu.", "A chronological account of Gochu's exploration, assembled from canonical research records.")
+	const logPreview = 6
+	showLog := filter == "all" && offset == 0 && len(logEntries) > 0
+	logPreviewEntries := logEntries
+	if len(logPreviewEntries) > logPreview {
+		logPreviewEntries = logPreviewEntries[:logPreview]
+	}
+
+	base := s.base(r, "/journal", "Journal — gochu.", "Research notes, episodes, investigations and experiments in the order Gochu recorded them.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "journal", JournalPage{
-		Base:       base,
-		Entries:    page,
-		Filter:     filter,
-		Filters:    filters,
-		Total:      len(filtered),
-		Offset:     offset,
-		Limit:      limit,
-		HasMore:    end < len(filtered),
-		PrevOffset: max(0, offset-limit),
-		NextOffset: end,
+		Base:         base,
+		Entries:      page,
+		LogEntries:   previewEntries(showLog, logPreviewEntries),
+		ShowLog:      showLog,
+		LogTotal:     len(logEntries),
+		Filter:       filter,
+		Filters:      filters,
+		Total:        len(filtered),
+		Offset:       offset,
+		Limit:        limit,
+		HasMore:      end < len(filtered),
+		PrevOffset:   max(0, offset-limit),
+		NextOffset:   end,
+		EmptyMessage: journalEmptyMessage(filter),
 	})
+}
+
+func previewEntries(show bool, entries []Entry) []Entry {
+	if !show {
+		return nil
+	}
+	return entries
 }

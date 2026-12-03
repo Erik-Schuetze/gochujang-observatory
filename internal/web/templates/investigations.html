@@ -3,41 +3,52 @@
   <header class="page-head">
     <p class="eyebrow">Research threads</p>
     <h1>Investigations</h1>
-    <p class="lede">Permanent pages for the questions Gochu has asked, including the evidence that supports, complicates or abandons them.</p>
+    <p class="lede">The questions Gochu has recorded, grouped by their recorded status, with the evidence and hypotheses attached to each.</p>
   </header>
 
   {{template "freshness" .Freshness}}
 
-  {{if .Threads}}
-  <div class="thread-list">
-    {{range .Threads}}
-    <article class="thread-row">
-      <div class="thread-main">
-        <p class="entry-kicker">
-          {{kindLabel .Thread.Question.Kind}} · {{status .Thread.Question.Status}}
-          {{with .Session}} · {{provenance .Provenance}}{{end}}
-          {{if .Calibration}} · synthetic calibration{{end}}
-        </p>
-        <h2><a href="/investigations/{{.Thread.Question.ID}}">{{.Thread.Question.Text}}</a></h2>
-        {{with .Thread.Question.Scope}}<p class="thread-scope">{{.}}</p>{{end}}
-        <p class="thread-counts">
-          {{count .Thread.Counts "origin_observations"}} cited observations ·
-          {{count .Thread.Counts "theories"}} theories ·
-          {{count .Thread.Counts "predictions"}} predictions ·
-          {{count .Thread.Counts "experiments"}} experiments
-        </p>
-      </div>
-      <div class="thread-side">
-        <time datetime="{{.Thread.Question.CreatedAt}}">{{dateShort .Thread.Question.CreatedAt}}</time>
-        <span class="tag">{{status .Thread.Question.Status}}</span>
-      </div>
-    </article>
-    {{end}}
-  </div>
+  {{if .Groups}}
+  {{range .Groups}}
+  <section class="investigation-group">
+    <div class="section-head">
+      <h2>{{.Label}}</h2>
+      <span class="count">{{len .Items}}</span>
+    </div>
+    <ol class="thread-list">
+      {{range .Items}}
+      <li class="thread-row">
+        <div class="thread-main">
+          <p class="entry-kicker">
+            <span class="entry-type">{{kindLabel .Question.Kind}}</span>
+            <span>Recorded status {{.StatusLabel}}</span>
+            <span>Opened <time datetime="{{.Question.CreatedAt}}">{{dateShort .Question.CreatedAt}}</time></span>
+            {{if .Mock}}<span>Mock session</span>{{end}}
+            {{if .Synthetic}}<span>Synthetic instrument</span>{{end}}
+          </p>
+          <h2><a href="/investigations/{{.Question.ID}}">{{.Question.Text}}</a></h2>
+          {{with .Question.Scope}}<p class="thread-scope">{{.}}</p>{{end}}
+          <dl class="thread-ledger">
+            <div><dt>Origin evidence</dt><dd>{{plural .Counts.Origins "cited observation" "cited observations"}}</dd></div>
+            <div><dt>Hypotheses</dt><dd>{{.Counts.Theories}}</dd></div>
+            <div><dt>Predictions</dt><dd>{{.Counts.Predictions}}</dd></div>
+            <div><dt>Experiments</dt><dd>{{.Counts.Experiments}}</dd></div>
+            {{if .Counts.Revisions}}<div><dt>Revisions</dt><dd>{{.Counts.Revisions}}</dd></div>{{end}}
+          </dl>
+        </div>
+        <div class="thread-side">
+          <span class="thread-status thread-status-{{.StatusKey}}">{{.StatusLabel}}</span>
+          <span class="thread-date">{{dateShort .Question.CreatedAt}}</span>
+        </div>
+      </li>
+      {{end}}
+    </ol>
+  </section>
+  {{end}}
   {{else if not .Freshness.Source}}
   <p class="warning">Investigations are unavailable: Gochu's API is unreachable and no cached records exist.</p>
   {{else}}
-  <p class="empty">No research questions have been recorded. The journal and field notes are the honest starting point.</p>
+  <p class="empty">No research questions have been recorded yet. The journal and field notes are the honest starting point.</p>
   {{end}}
 </main>
 {{template "footer" .}}{{end}}
