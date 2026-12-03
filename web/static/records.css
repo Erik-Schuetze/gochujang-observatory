@@ -146,6 +146,24 @@
 }
 .record-conclusion .entry-outcome-label { color: var(--moss-ink); }
 .prediction-table td { font-size: .85rem; }
+.timeline { list-style: none; margin: .5rem 0 1rem; padding-left: 1rem; border-left: 1px solid var(--rule-strong); }
+.timeline-item { padding: .55rem 0 .75rem; border-bottom: 1px solid var(--rule); }
+.timeline-item:last-child { border-bottom: 0; }
+.timeline-transition { color: var(--ink); }
+.timeline-note { margin: .35rem 0 0; font-size: .9rem; color: var(--ink-muted); max-width: 74ch; }
+.earlier-conclusions { margin: .4rem 0 1.25rem; }
+
+/* structured search provenance */
+.source-list { list-style: none; margin: .5rem 0 0; }
+.source-item { padding: .65rem 0 .8rem; border-bottom: 1px solid var(--rule); }
+.source-item:last-child { border-bottom: 0; }
+.source-head { display: flex; gap: .6rem; align-items: baseline; font-size: .95rem; overflow-wrap: anywhere; }
+.source-rank { font-family: var(--mono); font-size: .66rem; color: var(--accent); min-width: 1.4rem; }
+.source-head a { color: var(--ink); text-decoration-color: var(--accent); }
+.source-head a:hover { color: var(--accent); }
+.source-url { font-size: .72rem; color: var(--ink-faint); margin: .2rem 0 0 2rem; overflow-wrap: anywhere; }
+.source-snippet { margin: .3rem 0 0 2rem; font-size: .88rem; color: var(--ink-muted); max-width: 74ch; }
+.source-meta { margin: .3rem 0 0 2rem; font-family: var(--mono); font-size: .65rem; color: var(--ink-faint); }
 .prediction-id { display: block; color: var(--ink-faint); font-size: .68rem; }
 .prediction-target { display: block; color: var(--ink); font-size: .88rem; margin-top: .1rem; }
 .run-table { margin-top: .75rem; }

@@ -118,9 +118,64 @@ type ObservationGroup struct {
 	Items []ObservationView
 }
 
+func archivalSession(provenance string) bool {
+	switch strings.ToLower(strings.TrimSpace(provenance)) {
+	case "mock", "calibration":
+		return true
+	default:
+		return false
+	}
+}
+
+func filterArchivalExperiments(items []gochu.Experiment, sessions map[string]gochu.Session) []gochu.Experiment {
+	out := make([]gochu.Experiment, 0)
+	for _, e := range items {
+		if e.SessionID == nil {
+			continue
+		}
+		if session, ok := sessions[*e.SessionID]; ok && archivalSession(session.Provenance) {
+			out = append(out, e)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return ParseTime(out[i].CreatedAt).After(ParseTime(out[j].CreatedAt)) })
+	return out
+}
+
+func filterArchivalArtifacts(items []gochu.Artifact, sessions map[string]gochu.Session) []gochu.Artifact {
+	out := make([]gochu.Artifact, 0)
+	for _, a := range items {
+		if a.SessionID == nil {
+			continue
+		}
+		if session, ok := sessions[*a.SessionID]; ok && archivalSession(session.Provenance) {
+			out = append(out, a)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return ParseTime(out[i].CreatedAt).After(ParseTime(out[j].CreatedAt)) })
+	return out
+}
+
+func sourcesScopeLabel(sources *gochu.SourceBreakdown) string {
+	if sources == nil {
+		return ""
+	}
+	parts := make([]string, 0, 2)
+	if sources.Scope.IncludeMock {
+		parts = append(parts, "mock sessions")
+	}
+	if sources.Scope.IncludeSynthetic {
+		parts = append(parts, "synthetic observations")
+	}
+	if len(parts) == 0 {
+		return "research scope only"
+	}
+	return "includes " + strings.Join(parts, " and ")
+}
+
 // archiveObservationGroups groups raw observations by world. Calibration
-// records are labeled as such and remain directly reachable.
-func archiveObservationGroups(items []gochu.Observation) []ObservationGroup {
+// records are labeled as such and remain directly reachable. Mock-session
+// observations are marked from the session ledger, never inferred from prose.
+func archiveObservationGroups(items []gochu.Observation, sessions map[string]gochu.Session) []ObservationGroup {
 	byWorld := map[string][]gochu.Observation{}
 	for _, o := range items {
 		byWorld[o.World] = append(byWorld[o.World], o)
@@ -140,7 +195,13 @@ func archiveObservationGroups(items []gochu.Observation) []ObservationGroup {
 		}
 		g := ObservationGroup{Label: label, Hint: hint}
 		for _, o := range byWorld[world] {
-			g.Items = append(g.Items, newObservationView(o))
+			view := newObservationView(o)
+			if o.SessionID != nil {
+				if session, ok := sessions[*o.SessionID]; ok {
+					view.Mock = strings.EqualFold(session.Provenance, "mock")
+				}
+			}
+			g.Items = append(g.Items, view)
 		}
 		groups = append(groups, g)
 	}
@@ -169,7 +230,7 @@ type ArchiveStat struct {
 func archiveStats(sessions []gochu.Session, observations []gochu.Observation, notes []gochu.Note, retrieval []gochu.RetrievalEntry) []ArchiveStat {
 	return []ArchiveStat{
 		{Label: "Sessions", Count: len(sessions), Href: "/journal?type=session"},
-		{Label: "Observations", Count: len(observations), Href: "/observations"},
+		{Label: "Observations", Count: len(observations), Href: "#archive-observations"},
 		{Label: "Notes", Count: len(notes), Href: "/journal?type=note"},
 		{Label: "Retrieval entries", Count: len(retrieval), Href: "/archive"},
 	}

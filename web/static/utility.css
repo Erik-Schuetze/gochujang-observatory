@@ -117,6 +117,8 @@
 .archive-group-label { font-weight: 600; }
 .archive-group .data-table { margin-top: .6rem; }
 .archive-group .record-list { margin-top: .5rem; }
+.archive-source-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem 2rem; margin: .5rem 0 1rem; }
+.archive-source-grid .count { color: var(--ink-faint); margin-left: .35rem; font-size: .7rem; }
 .archive-technical { margin-top: 2.4rem; }
 .archive-raw-links { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-top: 1rem; }
 
@@ -129,6 +131,7 @@
 
 @media (max-width: 760px) {
   .archive-stats { grid-template-columns: 1fr 1fr; }
+  .archive-source-grid { grid-template-columns: 1fr; }
   .archive-group > summary { align-items: flex-start; }
   .status-grid { grid-template-columns: 1fr; }
 }

@@ -33,6 +33,65 @@
       </section>
       {{end}}
 
+      {{with .LatestConclusion}}
+      <section class="section">
+        <div class="section-head"><h2>Latest recorded conclusion</h2><span class="count">model-authored</span></div>
+        {{if .Text}}
+        <p class="record-conclusion"><span class="entry-outcome-label">Model-authored conclusion</span> {{.Text}}</p>
+        {{else}}
+        <p class="quiet-empty">A conclusion event was recorded without retained note text.</p>
+        {{end}}
+        <p class="entry-meta">
+          Harness-recorded lifecycle event
+          {{with .ID}}<span class="mono">{{shortID .}}</span>{{end}}
+          {{with .ToStatus}} · status recorded as {{.}}{{end}}
+          {{with .CreatedAt}} · <time datetime="{{.}}">{{dateTime .}}</time>{{end}}
+        </p>
+        {{with jsonPairs .Evidence}}<details class="inline-details"><summary>Recorded evidence</summary>{{template "jsonpairs" .}}</details>{{end}}
+        {{if $.ConclusionStatusNote}}<p class="status-note">{{$.ConclusionStatusNote}}</p>{{end}}
+      </section>
+      {{end}}
+
+      {{if .EarlierConclusions}}
+      <details class="inline-details earlier-conclusions">
+        <summary>Earlier recorded conclusions ({{len .EarlierConclusions}})</summary>
+        <ol class="record-list">
+          {{range .EarlierConclusions}}
+          <li>
+            <p class="entry-kicker">
+              <span class="entry-type">Model-authored conclusion</span>
+              {{with .ToStatus}}<span>status recorded as {{.}}</span>{{end}}
+              {{with .CreatedAt}}<time datetime="{{.}}">{{dateTime .}}</time>{{end}}
+            </p>
+            {{if .Text}}<p>{{.Text}}</p>{{else}}<p class="quiet-empty">No note text was retained for this event.</p>{{end}}
+            {{with .ID}}<p class="entry-meta mono">{{shortID .}}</p>{{end}}
+          </li>
+          {{end}}
+        </ol>
+      </details>
+      {{end}}
+
+      {{if .HasTimeline}}
+      <section class="section">
+        <div class="section-head"><h2>Status history</h2><span class="count">harness-recorded</span></div>
+        <p class="section-note">The canonical question status is <strong>{{.StatusLabel}}</strong>. These append-only events are the recorded history behind it; the observatory does not derive a status from journal prose.</p>
+        <ol class="timeline">
+          {{range .Timeline}}
+          <li class="timeline-item">
+            <p class="entry-kicker">
+              <span class="entry-type">Harness-recorded lifecycle</span>
+              <span>{{.EventLabel}}</span>
+              {{if .HasTransition}}<span class="timeline-transition">{{default .FromStatus "unrecorded"}} → {{default .ToStatus "unrecorded"}}</span>{{end}}
+              {{with .CreatedAt}}<time datetime="{{.}}">{{dateTime .}}</time>{{end}}
+            </p>
+            {{with .Note}}<p class="timeline-note"><span class="entry-outcome-label">Recorded note</span> {{.}}</p>{{end}}
+            {{with jsonPairs .Evidence}}<details class="inline-details"><summary>Recorded evidence</summary>{{template "jsonpairs" .}}</details>{{end}}
+          </li>
+          {{end}}
+        </ol>
+      </section>
+      {{end}}
+
       <section class="section">
         <div class="section-head"><h2>Origin evidence</h2><span class="count">{{plural .Counts.Origins "cited observation" "cited observations"}}</span></div>
         {{if .Thread.OriginObservations}}
@@ -80,9 +139,9 @@
       <section class="section">
         <div class="section-head"><h2>Predictions and results</h2><span class="count">{{plural .Counts.Predictions "prediction" "predictions"}}</span></div>
         <table class="data-table prediction-table">
-          <thead><tr><th>Prediction</th><th>Expected</th><th>Resolution</th><th>Error</th></tr></thead>
+          <thead><tr><th>Prediction</th><th>Expected</th><th>Basis</th><th>Resolution</th><th>Error</th></tr></thead>
           <tbody>
-            {{range .Predictions}}
+            {{range .Predictions}}{{$p := .}}
             <tr>
               <td>
                 <span class="mono prediction-id">{{shortID .ID}}</span>
@@ -90,7 +149,12 @@
                 {{if .Heldout}}<span class="entry-auth">held out</span>{{end}}
               </td>
               <td>{{.Expected}}{{with .Tolerance}} <span class="entry-auth">{{.}}</span>{{end}}</td>
-              <td>{{.Resolution}}</td>
+              <td>{{if .Preregistered}}preregistered{{else}}exploratory{{end}}{{with .ExperimentIDs}}<span class="entry-meta">{{range .}} <a href="/laboratory/experiments/{{.}}">{{shortID .}}</a>{{end}}</span>{{end}}</td>
+              <td>
+                {{.Resolution}}
+                {{with .ResolvedByKind}}<span class="entry-meta">by {{.}}{{with $p.ResolvedByHref}} <a href="{{.}}">{{shortID $p.ResolvedByID}}</a>{{else}}{{with $p.ResolvedByID}} <span class="mono">{{shortID .}}</span>{{end}}{{end}}</span>{{end}}
+                {{with .ResolvedSessionID}}<span class="entry-meta">session <a href="/sessions/{{.}}">{{shortID .}}</a></span>{{end}}
+              </td>
               <td>{{.Error}}</td>
             </tr>
             {{end}}
@@ -210,7 +274,7 @@
 
       {{with .Conclusion}}
       <section class="section">
-        <div class="section-head"><h2>Recorded conclusion</h2><span class="count">experiment</span></div>
+        <div class="section-head"><h2>Experiment conclusion</h2><span class="count">model-authored</span></div>
         <p class="record-conclusion"><span class="entry-outcome-label">{{if .ModelAuthored}}Model-authored conclusion{{else}}Harness-generated conclusion{{end}}</span> {{.Text}}</p>
         <p class="entry-meta">Recorded in <a href="/laboratory/experiments/{{.ExperimentID}}">{{.Title}}</a> · <time datetime="{{.Date}}">{{dateShort .Date}}</time></p>
       </section>

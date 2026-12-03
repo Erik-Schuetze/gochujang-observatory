@@ -76,6 +76,9 @@
       <dl class="ledger">
         <div><dt>Kind</dt><dd>{{humanize .View.Artifact.Kind}}</dd></div>
         <div><dt>Content type</dt><dd class="mono">{{default .View.ContentType "unknown"}}</dd></div>
+        {{with .View.RecordedContentType}}{{if ne . $.View.ContentType}}<div><dt>Recorded type</dt><dd class="mono">{{.}}</dd></div>{{end}}{{end}}
+        {{with .View.Source}}<div><dt>Source</dt><dd class="mono">{{.}}</dd></div>{{end}}
+        {{with .View.StepID}}<div><dt>Recorded step</dt><dd><a class="mono" href="/activity/{{.}}">{{.}}</a></dd></div>{{end}}
         <div><dt>Size</dt><dd>{{if .View.Bytes}}{{byteCount .View.Bytes}}{{else}}—{{end}}</dd></div>
         <div><dt>Retrievable</dt><dd>{{if .View.Artifact.Retrievable}}yes{{else}}no{{end}}</dd></div>
         {{with .View.Artifact.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
