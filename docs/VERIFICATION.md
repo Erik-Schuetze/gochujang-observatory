@@ -93,7 +93,7 @@ Real snapshot: 3 sessions, 77 steps, 39 observations, 1 question, 3 episodes,
 - Running images (verified via `imageID`):
   - observatory `ghcr.io/erik-schuetze/gochujang-observatory:0.2.0-ingest.1@sha256:408a735c…`
   - ingest `ghcr.io/erik-schuetze/gochu-ingest:0.2.0-ingest.1@sha256:2dfa3e7d…`
-  - API `ghcr.io/erik-schuetze/gochu-api:sha-17cfbda93238@sha256:c4ef34e21b9ba0af5b79e99ca328e9bd4202eba691da07caaaab80c59b628122`
+  - API `ghcr.io/erik-schuetze/gochu-api:sha-6aec80d1e3db@sha256:5aa2bbbf10c78940acf29dcdede14292f9c1f8f9b3a4357379680c3e452df725`
 - `gochu-research` is a Longhorn RWX PVC (Bound) with the share-manager pod
   running; `gochu-ingest`, `gochu-api` and `gochu-observatory` are all 1/1.
 - Secrets: `gochu-ingest-secrets`, `gochu-api-read-secrets`, and a copy of
@@ -106,34 +106,43 @@ Real snapshot: 3 sessions, 77 steps, 39 observations, 1 question, 3 episodes,
   production Let's Encrypt certificate (issuer `YE2`); an explicit-SNI request
   to `192.168.10.90:443` for `gochu-ingest` returns 200 with TLS verification.
 - Real publication through the public endpoint: active generation
-  `g-0000000007-cd39eb8cc887c6b1`, sequence 7; `g6`, `g5` and `g4` are
-  superseded and retained. `current.json` contains `generation_id`,
+  `g-0000000011-d0bfd3db609ec485`, sequence 11; `g10`–`g7` are superseded and
+  retained (active + 4). `current.json` contains `generation_id`,
   `received_at`, `activated_at` and the generation/snapshot/status paths.
 - Site: `https://gochu.erik-schuetze.dev/` 200 and `Replicated`, last successful
   sync shown, last known Gochu state “token budget reached”, `active:false`.
-- Rejection matrix against the live endpoint: duplicate active → 200
-  `duplicate:true`; retained stale g4 → 409 `stale_generation` with
-  `current_sequence:5`; malformed → 400; missing/wrong token → 401.
-- Restarts: API, ingest and observatory Deployments were each restarted; g7
-  remained active and the site recovered. Full pod replacement also preserved
-  the active generation (durable volume).
+- Rejection matrix against the live endpoint: duplicate active g11 → 200
+  `duplicate:true`; retained stale g7 → 409 `stale_generation` with
+  `current_sequence:11`; malformed → 400; missing/wrong token → 401.
+- Restarts: API, ingest and observatory Deployments were each restarted; the
+  active generation remained and the site recovered. Full pod replacement also
+  preserved it (durable volume).
 - NetworkPolicy: a pod in `default` cannot reach the observatory, API or
   ingest Services. PSA `restricted` rejects a privileged pod.
 
-### Known issue (portable API)
+### Replica pin fix (verified)
 
-The replica API caches its pinned generation on the HTTP handler instance, and
-because it uses HTTP/1.1 keep-alive that instance spans several requests. A
-reused connection therefore keeps serving the previously pinned generation
-until it closes (server idle timeout 30s). Observed: a new connection saw a new
-generation within 2s, while the observatory's reused connection lagged ~30–40s.
-Fix belongs in `../gochujang/src/gochu/api/server.py`: reset `_replica_pin` and
-`_replica_error` at the start of each request (keeping one pin per request).
-Until then, newly activated snapshots can take up to ~30s to appear.
+The first API image cached its pinned generation on the HTTP handler instance.
+Because the server uses HTTP/1.1 keep-alive, that instance spans several
+requests, so a reused connection kept serving the previously pinned generation
+until it closed (up to ~30s).
+
+`ghcr.io/erik-schuetze/gochu-api:sha-6aec80d1e3db@sha256:5aa2bbbf…` resets the
+replica pin at the start of every request (one pin for all lookups within that
+request). Verified end-to-end with a single persistent HTTP connection:
+
+```text
+before:  /v1/sync -> g-0000000009-51b7e60e7e832b9f (sequence 9)
+publish:              g-0000000010-58e2662c6b84c273 (sequence 10)
+after:   /v1/sync -> g-0000000010-58e2662c6b84c273 (sequence 10), age 0.067s
+same socket: yes
+```
+
+A second independent run saw sequence 10 → 11 on one socket. The site now
+reflects a new generation on the next request cycle; the observatory's own 15s
+sync cache is the only bounded delay.
 
 ## Follow-ups
 
-- Fix the API keep-alive pin bug above, rebuild the API image, and pin the new
-  digest.
-- Optionally add a client-side `DisableKeepAlives` mitigation in the
-  observatory if the API fix is delayed.
+- None for the replication path. Optional future work: atlas, KaTeX, richer
+  artifact fixtures.
