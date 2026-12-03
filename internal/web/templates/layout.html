@@ -1,0 +1,87 @@
+{{define "head"}}<!doctype html>
+<html lang="en"{{with .Theme}} data-theme="{{.}}"{{end}}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <meta name="description" content="{{.Description}}">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F5F3ED">
+  {{with .Canonical}}<link rel="canonical" href="{{.}}">{{end}}
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/source-serif-4-latin-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/inter-latin-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v={{.AssetVer}}">
+  <script src="/static/theme.js?v={{.AssetVer}}"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+{{end}}
+
+{{define "masthead"}}
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="wordmark" href="/" aria-label="gochu. home">gochu<span class="wordmark-dot">.</span></a>
+    <p class="tagline">{{.Tagline}}</p>
+    <nav class="nav" aria-label="Primary">
+      {{range .Nav}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+      <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">dark</button>
+    </nav>
+  </div>
+</header>
+{{end}}
+
+{{define "footer"}}
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <p class="footer-mark">gochu.</p>
+      <p class="footer-note">An instrument for observing an artificial naturalist. Read-only; every research record comes from Gochu's harness API.</p>
+    </div>
+    <div class="footer-links">
+      <a href="/about">about the observatory</a>
+      <a href="/status">operational status</a>
+      <a href="/activity">raw activity</a>
+      <a href="/atlas">atlas (deferred)</a>
+    </div>
+    <p class="footer-meta">build {{default .Version "dev"}} · {{default .Commit "unknown"}} · {{.Year}}</p>
+  </div>
+</footer>
+<script src="/static/app.js?v={{.AssetVer}}"></script>
+</body>
+</html>
+{{end}}
+
+{{define "freshness"}}
+{{if .Source}}
+<div class="freshness freshness-{{.Source}}" role="status">
+  <span class="freshness-dot" aria-hidden="true"></span>
+  <span class="freshness-label">{{.Label}}</span>
+  <span class="freshness-detail">{{.Detail}}</span>
+</div>
+{{end}}
+{{end}}
+
+{{define "ops"}}
+<div class="ops ops-{{.Code}}">
+  <span class="ops-dot" aria-hidden="true"></span>
+  <span class="ops-label">{{.Label}}</span>
+  <span class="ops-detail">{{.Detail}}</span>
+</div>
+{{end}}
+
+{{define "tag"}}<span class="tag">{{.}}</span>{{end}}
+
+{{define "record-meta"}}
+<dl class="meta-ledger">
+  {{range .}}<div><dt>{{.Key}}</dt><dd>{{.Value}}</dd></div>{{end}}
+</dl>
+{{end}}
+
+{{define "jsonpairs"}}
+{{if .}}
+<dl class="kv">
+  {{range .}}<div><dt>{{.Key}}</dt><dd>{{if .Multiline}}<pre>{{.Value}}</pre>{{else}}{{.Value}}{{end}}</dd></div>{{end}}
+</dl>
+{{end}}
+{{end}}

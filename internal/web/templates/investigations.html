@@ -1,0 +1,43 @@
+{{define "investigations"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Research threads</p>
+    <h1>Investigations</h1>
+    <p class="lede">Permanent pages for the questions Gochu has asked, including the evidence that supports, complicates or abandons them.</p>
+  </header>
+
+  {{template "freshness" .Freshness}}
+
+  {{if .Threads}}
+  <div class="thread-list">
+    {{range .Threads}}
+    <article class="thread-row">
+      <div class="thread-main">
+        <p class="entry-kicker">
+          {{kindLabel .Thread.Question.Kind}} · {{status .Thread.Question.Status}}
+          {{with .Session}} · {{provenance .Provenance}}{{end}}
+          {{if .Calibration}} · synthetic calibration{{end}}
+        </p>
+        <h2><a href="/investigations/{{.Thread.Question.ID}}">{{.Thread.Question.Text}}</a></h2>
+        {{with .Thread.Question.Scope}}<p class="thread-scope">{{.}}</p>{{end}}
+        <p class="thread-counts">
+          {{count .Thread.Counts "origin_observations"}} cited observations ·
+          {{count .Thread.Counts "theories"}} theories ·
+          {{count .Thread.Counts "predictions"}} predictions ·
+          {{count .Thread.Counts "experiments"}} experiments
+        </p>
+      </div>
+      <div class="thread-side">
+        <time datetime="{{.Thread.Question.CreatedAt}}">{{dateShort .Thread.Question.CreatedAt}}</time>
+        <span class="tag">{{status .Thread.Question.Status}}</span>
+      </div>
+    </article>
+    {{end}}
+  </div>
+  {{else if not .Freshness.Source}}
+  <p class="warning">Investigations are unavailable: Gochu's API is unreachable and no cached records exist.</p>
+  {{else}}
+  <p class="empty">No research questions have been recorded. The journal and field notes are the honest starting point.</p>
+  {{end}}
+</main>
+{{template "footer" .}}{{end}}

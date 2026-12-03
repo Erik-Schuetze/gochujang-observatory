@@ -1,0 +1,55 @@
+{{define "activity"}}{{template "head" .}}{{template "masthead" .}}
+{{$root := .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Raw activity</p>
+    <h1>Execution log</h1>
+    <p class="lede">The harness-recorded step trace. This is low-level execution, not the research narrative. Model text is labeled wherever it appears.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  <form class="filter-form" method="get" action="/activity" aria-label="Filter activity">
+    <label>Session
+      <select name="session_id">
+        <option value="">all</option>
+        {{range $id, $_ := .Sessions}}<option value="{{$id}}"{{if eq $root.SessionID $id}} selected{{end}}>{{shortID $id}}</option>{{end}}
+      </select>
+    </label>
+    <label>Kind <input name="kind" value="{{.Kind}}" placeholder="world_observe"></label>
+    <label>Status
+      <select name="status">
+        <option value="">all</option>
+        <option value="completed"{{if eq .Status "completed"}} selected{{end}}>completed</option>
+        <option value="failed"{{if eq .Status "failed"}} selected{{end}}>failed</option>
+      </select>
+    </label>
+    <button type="submit">Filter</button>
+    <a class="quiet-link" href="/activity">reset</a>
+  </form>
+
+  {{if .Steps}}
+  <table class="data-table activity-table">
+    <thead><tr><th>Step</th><th>Session</th><th>Phase</th><th>Kind</th><th>Status</th><th>Recorded</th></tr></thead>
+    <tbody>
+      {{range .Steps}}
+      <tr>
+        <td class="mono"><a href="/activity/{{.ID}}">{{.N}}</a></td>
+        <td class="mono"><a href="/sessions/{{.SessionID}}">{{shortID .SessionID}}</a></td>
+        <td>{{.Phase}}</td>
+        <td>{{.Kind}}</td>
+        <td>{{.Status}}</td>
+        <td><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  <nav class="pager" aria-label="Activity pages">
+    {{if gt .Offset 0}}<a href="/activity?session_id={{queryEscape .SessionID}}&kind={{queryEscape .Kind}}&status={{queryEscape .Status}}&offset={{.PrevOffset}}">← Newer</a>{{else}}<span></span>{{end}}
+    <span class="pager-count">offset {{.Offset}}</span>
+    {{if .HasMore}}<a href="/activity?session_id={{queryEscape .SessionID}}&kind={{queryEscape .Kind}}&status={{queryEscape .Status}}&offset={{.NextOffset}}">Older →</a>{{else}}<span></span>{{end}}
+  </nav>
+  {{else}}
+  <p class="empty">No steps match these filters.</p>
+  {{end}}
+</main>
+{{template "footer" .}}{{end}}

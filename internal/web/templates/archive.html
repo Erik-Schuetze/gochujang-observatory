@@ -1,0 +1,94 @@
+{{define "archive"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap archive">
+  <header class="page-head">
+    <p class="eyebrow">Archive</p>
+    <h1>Accumulated knowledge</h1>
+    <p class="lede">Search Gochu's notes, observations, questions, episodes and theories. Search is SQLite FTS5 over recorded text; no language model is involved.</p>
+    {{template "freshness" .Freshness}}
+    {{if not .Freshness.Source}}<p class="warning">The archive is unavailable: Gochu's API is unreachable and no cached records exist.</p>{{end}}
+  </header>
+
+  <form class="search-form" method="get" action="/archive" role="search">
+    <label class="sr-only" for="q">Search the archive</label>
+    <input id="q" name="q" value="{{.Query}}" placeholder="search recorded text…" autocomplete="off">
+    <label class="sr-only" for="kinds">Kinds</label>
+    <select id="kinds" name="kinds">
+      <option value="">all kinds</option>
+      <option value="notes"{{if eq .Kinds "notes"}} selected{{end}}>notes</option>
+      <option value="observations"{{if eq .Kinds "observations"}} selected{{end}}>observations</option>
+      <option value="questions"{{if eq .Kinds "questions"}} selected{{end}}>questions</option>
+      <option value="episodes"{{if eq .Kinds "episodes"}} selected{{end}}>episodes</option>
+      <option value="theories"{{if eq .Kinds "theories"}} selected{{end}}>theories</option>
+    </select>
+    <button type="submit">Search</button>
+  </form>
+
+  {{if .Query}}
+  <section class="section">
+    <div class="section-head"><h2>Results</h2><span class="count">{{len .Results}}</span></div>
+    {{if .SearchUnavailable}}
+    <p class="warning">Search is unavailable while Gochu's API is unreachable. The archive overview below may be cached.</p>
+    {{else if .Results}}
+    <ol class="search-results">
+      {{range .Results}}
+      <li>
+        <p class="entry-kicker">{{.Kind}}{{with .Item.CreatedAt}} · <time datetime="{{.}}">{{dateShort .}}</time>{{end}}</p>
+        <h3>{{if .Href}}<a href="{{.Href}}">{{default .Item.Title (default .Item.ID .Item.MemoryKind)}}</a>{{else}}{{default .Item.Title .Item.ID}}{{end}}</h3>
+        <p>{{snippet .Item.Snippet}}</p>
+      </li>
+      {{end}}
+    </ol>
+    {{else}}
+    <p class="empty">No memory records match “{{.Query}}”. Search is lexical FTS5 over observations, questions, theories, episodes and notes.</p>
+    {{end}}
+  </section>
+  {{end}}
+
+  <div class="two-col">
+    <section class="section">
+      <div class="section-head"><h2>Recent notes</h2><a class="quiet-link" href="/journal?type=note">All notes →</a></div>
+      {{if .Notes}}
+      <ul class="record-list">
+        {{range .Notes}}
+        <li><p class="entry-kicker">Model-authored · <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></p><p><a href="/notes/{{.ID}}">{{firstLine .Text}}</a></p></li>
+        {{end}}
+      </ul>
+      {{else}}<p class="empty">No notes recorded.</p>{{end}}
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Memory overview</h2></div>
+      {{with .Memory}}
+      <dl class="ledger">
+        {{range $k, $v := .Counts}}<div><dt>{{humanize $k}}</dt><dd>{{$v}}</dd></div>{{end}}
+        {{range $k, $v := .EvidenceBalance}}<div><dt>{{trust $k}}</dt><dd>{{$v}}</dd></div>{{end}}
+      </dl>
+      {{else}}<p class="empty">Memory overview unavailable.</p>{{end}}
+      <p><a class="quiet-link" href="/self-model">Self-model status →</a></p>
+    </section>
+  </div>
+
+  <section class="section">
+    <div class="section-head"><h2>Reusable skills</h2><span class="count">{{if .Skills}}{{len .Skills.Items}}{{else}}0{{end}}</span></div>
+    {{if and .Skills .Skills.Available .Skills.Items}}
+    <ul class="plain-list">{{range .Skills.Items}}<li>{{.Name}} <span class="small">{{byteCount .Size}}</span></li>{{end}}</ul>
+    {{else}}
+    <p class="empty">The skills directory is empty. The API lists files only; it does not execute skills.</p>
+    {{end}}
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>Memory retrieval log</h2><span class="count">{{len .Retrieval}}</span></div>
+    {{if .Retrieval}}
+    <table class="data-table compact">
+      <thead><tr><th>Query</th><th>Results</th><th>Used</th><th>Helped</th><th>Time</th></tr></thead>
+      <tbody>
+        {{range .Retrieval}}
+        <tr><td>{{.Query}}</td><td>{{len .ResultIDs}}</td><td>{{if .Used}}yes{{else}}no{{end}}</td><td>{{if .Helped}}yes{{else}}no{{end}}</td><td><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td></tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="empty">No retrieval history recorded.</p>{{end}}
+  </section>
+</main>
+{{template "footer" .}}{{end}}

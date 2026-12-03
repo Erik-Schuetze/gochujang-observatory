@@ -1,0 +1,95 @@
+{{define "status"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap status-page">
+  <header class="page-head">
+    <p class="eyebrow">Operational status</p>
+    <h1>Status</h1>
+    <p class="lede">Runtime and technical information, deliberately secondary. The research record is the reason the observatory exists.</p>
+    {{template "freshness" .Freshness}}
+    {{if not .Freshness.Source}}<p class="warning">Gochu's API is unreachable and no cached status exists. Values below may be zero or unknown.</p>{{end}}
+  </header>
+
+  {{if .LastError}}<p class="warning">{{.LastError}}</p>{{end}}
+
+  <div class="status-grid">
+    <section class="section status-block">
+      <div class="section-head"><h2>Gochu API</h2></div>
+      <dl class="ledger">
+        <div><dt>Health</dt><dd>{{default .Health.Status "unknown"}}</dd></div>
+        <div><dt>Bind</dt><dd class="mono">{{.Health.API.Bind.Host}}:{{.Health.API.Bind.Port}}{{if .Health.API.Bind.Loopback}} (loopback){{end}}</dd></div>
+        <div><dt>Authentication required</dt><dd>{{if .Health.API.AuthRequired}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Read-only</dt><dd>{{if .Health.API.ReadOnly}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Database</dt><dd>{{if .Health.Database.Available}}available{{else}}unavailable{{end}} · schema {{.Health.Database.SchemaVersion}}</dd></div>
+        <div><dt>Database size</dt><dd>{{byteCount .Health.Database.DBBytes}}</dd></div>
+        <div><dt>Observatory latency</dt><dd>{{.UpstreamLatency.Milliseconds}} ms</dd></div>
+      </dl>
+      <details class="inline-details"><summary>Health checks</summary>
+        <table class="data-table compact">
+          <thead><tr><th>Check</th><th>OK</th><th>Detail</th></tr></thead>
+          <tbody>{{range .Health.Checks}}<tr><td>{{.Name}}</td><td>{{if .OK}}yes{{else}}no{{end}}</td><td class="mono">{{jsonPretty .Detail}}</td></tr>{{end}}</tbody>
+        </table>
+      </details>
+    </section>
+
+    <section class="section status-block">
+      <div class="section-head"><h2>Harness</h2></div>
+      <dl class="ledger">
+        <div><dt>State</dt><dd>{{status .Health.Gochu.State}}</dd></div>
+        {{with .Health.Gochu.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{status .Status}}</dd></div>{{end}}
+        <div><dt>Pause requested</dt><dd>{{if .Health.Gochu.PauseRequested}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Stop requested</dt><dd>{{if .Health.Gochu.StopRequested}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Status export</dt><dd>{{if .Health.Gochu.StatusExport.Available}}{{.Health.Gochu.StatusExport.Source}}{{else}}unavailable{{end}}</dd></div>
+        <div><dt>Export age</dt><dd>{{numP .Health.Gochu.StatusExport.AgeSeconds 0}} s{{if .Health.Gochu.StatusExport.Stale}} · stale{{end}}</dd></div>
+      </dl>
+      {{with .StatusData}}
+      <details class="inline-details" open><summary>Counts and budgets</summary>
+        <dl class="ledger">
+          {{range $k, $v := .Counts}}{{if ne $k "db_bytes"}}<div><dt>{{humanize $k}}</dt><dd>{{$v}}</dd></div>{{end}}{{end}}
+          {{with .Budgets}}<div><dt>Model calls</dt><dd>{{.ModelCalls.Used}} / {{.ModelCalls.Hard}}</dd></div><div><dt>Tool calls</dt><dd>{{.ToolCalls.Used}} / {{.ToolCalls.Hard}}</dd></div><div><dt>Completion tokens</dt><dd>{{.CompletionTokens.Used}} / {{.CompletionTokens.Hard}}</dd></div>{{end}}
+        </dl>
+      </details>
+      {{end}}
+    </section>
+
+    <section class="section status-block">
+      <div class="section-head"><h2>Observatory cache</h2></div>
+      <dl class="ledger">
+        <div><dt>Snapshots</dt><dd>{{.Cache.Entries}}</dd></div>
+        <div><dt>On disk</dt><dd>{{byteCount .Cache.Bytes}}</dd></div>
+        <div><dt>Directory</dt><dd class="mono">{{default .Cache.Dir "memory only"}}</dd></div>
+      </dl>
+      <p class="small">Snapshots are normalized responses, never raw upstream payloads or credentials. Cached data is always labeled with its last successful fetch time.</p>
+    </section>
+
+    <section class="section status-block">
+      <div class="section-head"><h2>Model (reported)</h2></div>
+      <p class="small">The API reports a status-export snapshot. The observatory does not poll the model server and never presents this as live model health.</p>
+      <details class="inline-details"><summary>Model metadata</summary><pre class="console">{{jsonPretty .Metrics.Model}}</pre></details>
+    </section>
+  </div>
+
+  <section class="section">
+    <div class="section-head"><h2>Metrics</h2></div>
+    <div class="status-metrics">
+      <details class="inline-details"><summary>API process</summary><pre class="console">{{jsonPretty .Metrics.API}}</pre></details>
+      <details class="inline-details"><summary>Database</summary><pre class="console">{{jsonPretty .Metrics.Database}}</pre></details>
+      <details class="inline-details"><summary>Gochu</summary><pre class="console">{{jsonPretty .Metrics.Gochu}}</pre></details>
+      <details class="inline-details"><summary>Host resources</summary><pre class="console">{{jsonPretty .Metrics.Resources}}</pre></details>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>Capabilities and limitations</h2></div>
+    {{with .Capabilities}}
+    <ul class="prose-list">{{range .Limitations}}<li>{{.}}</li>{{end}}</ul>
+    {{else}}<p class="empty">Capability report unavailable.</p>{{end}}
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>Build</h2></div>
+    <dl class="ledger">
+      <div><dt>Observatory</dt><dd class="mono">{{.Version}}</dd></div>
+      <div><dt>Commit</dt><dd class="mono">{{.Commit}}</dd></div>
+    </dl>
+  </section>
+</main>
+{{template "footer" .}}{{end}}

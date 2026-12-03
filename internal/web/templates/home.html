@@ -1,0 +1,110 @@
+{{define "home"}}{{template "head" .}}{{template "masthead" .}}
+{{$root := .}}
+<main id="main" class="wrap home">
+  {{if not .Freshness.Source}}<p class="warning">The observatory has no cached research snapshot and cannot reach Gochu's API. Empty sections below mean unavailable, not absent.</p>{{end}}
+  <section class="lead">
+    <div class="lead-main">
+      <div class="kicker">
+        <span class="eyebrow">Current investigation</span>
+        {{with .Question}}<span class="tag">{{kindLabel .Kind}}</span><span class="tag">{{status .Status}}</span>{{end}}
+      </div>
+      {{with .Question}}
+        <h1 class="lead-question"><a href="/investigations/{{.ID}}">{{.Text}}</a></h1>
+        {{with .Scope}}<p class="lead-scope">{{.}}</p>{{end}}
+        <p class="lead-origin">
+          Opened <time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time>
+          {{with $root.Session}} · Session <a href="/sessions/{{.ID}}">{{shortID .ID}}</a>{{end}}
+          {{if $root.Calibration}} · <span class="moss">Synthetic calibration world</span>{{end}}
+        </p>
+        <a class="arrow-link" href="/investigations/{{.ID}}">Read the investigation <span aria-hidden="true">→</span></a>
+      {{else}}
+        <h1 class="lead-question">No open investigation yet.</h1>
+        <p class="lead-scope">Gochu has not recorded a research question. The latest session is the honest starting point.</p>
+        {{with .Episode}}<p class="lead-origin">Latest episode: <a href="/episodes/{{.ID}}">{{.Title}}</a></p>{{end}}
+      {{end}}
+    </div>
+    <aside class="lead-rail" aria-label="Field status">
+      <p class="eyebrow">Field status</p>
+      {{template "freshness" .Freshness}}
+      <div class="ops ops-{{.Ops.Code}}" data-live data-latest="{{with .Episode}}{{.ID}} {{end}}{{with .Question}}{{.ID}} {{end}}{{with .Session}}{{.ID}}{{end}}" aria-live="polite">
+        <span class="ops-dot" aria-hidden="true"></span>
+        <span class="ops-label" data-live-label>{{.Ops.Label}}</span>
+        <span class="ops-detail" data-live-detail>{{.Ops.Detail}}</span>
+      </div>
+      <a class="quiet-link new-activity" data-live-notice href="/journal" hidden>New activity — view the journal →</a>
+      <dl class="ledger">
+        <div><dt>Sessions</dt><dd>{{count .Counts "sessions"}}</dd></div>
+        <div><dt>Observations</dt><dd>{{count .Counts "observations"}}</dd></div>
+        <div><dt>Open questions</dt><dd>{{count .Counts "questions"}}</dd></div>
+        <div><dt>Experiments</dt><dd>{{count .Counts "experiments"}}</dd></div>
+        <div><dt>Artifacts</dt><dd>{{count .Counts "artifacts"}}</dd></div>
+      </dl>
+      {{with .Evidence}}
+      <div class="evidence">
+        <p class="eyebrow">Evidence balance</p>
+        {{range $trust, $n := .}}<span class="evidence-row"><span>{{trust $trust}}</span><b>{{$n}}</b></span>{{end}}
+      </div>
+      {{end}}
+      <a class="quiet-link" href="/status">Operational detail →</a>
+    </aside>
+  </section>
+
+  {{if .Calibration}}
+  <p class="calibration-note"><span class="tag">Calibration</span> This investigation concerns Gochu's harness-owned synthetic world. Its observations are a calibration instrument, not evidence about the external world.</p>
+  {{end}}
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Latest developments</h2>
+      <a class="quiet-link" href="/journal">Full journal →</a>
+    </div>
+    {{if .Latest}}
+    <ol class="timeline">
+      {{range .Latest}}
+      <li class="timeline-item">
+        <div class="timeline-time"><time datetime="{{.Time}}">{{timeShort .Time}}</time></div>
+        <div class="timeline-body">
+          <p class="entry-kicker">
+            {{.TypeLabel}}
+            {{with .ProvenanceLabel}} · {{.}}{{end}}
+            {{if .HarnessGenerated}} · harness-generated{{else if .ModelAuthored}} · model-authored{{end}}
+          </p>
+          <h3>{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>
+          {{with .Body}}<p>{{truncate . 260}}</p>{{end}}
+          {{with .Meta}}<p class="entry-meta">{{.}}</p>{{end}}
+        </div>
+      </li>
+      {{end}}
+    </ol>
+    {{else}}
+    <p class="empty">No developments have been recorded yet.</p>
+    {{end}}
+  </section>
+
+  <div class="two-col">
+    <section class="section">
+      <div class="section-head"><h2>Open questions</h2><a class="quiet-link" href="/investigations">All investigations →</a></div>
+      {{if .OpenQuestions}}
+      <ul class="question-list">
+        {{range .OpenQuestions}}
+        <li><a href="/investigations/{{.ID}}">{{.Text}}</a> <span class="tag">{{status .Status}}</span></li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty">No open questions are recorded.</p>
+      {{end}}
+    </section>
+    <section class="section">
+      <div class="section-head"><h2>The laboratory</h2><a class="quiet-link" href="/laboratory">Enter the laboratory →</a></div>
+      {{if .HasExperiments}}
+      <p>Gochu's frozen experiments, runs and artifacts are recorded in the laboratory.</p>
+      {{else}}
+      <p class="empty">No experiments have been recorded yet. A confirmatory experiment requires a pre-registered prediction; the harness has not frozen one.</p>
+      {{end}}
+      <p class="small">The first session ran a least-squares fit as an ad hoc tool call. It is shown in the laboratory, clearly separated from frozen experiments.</p>
+    </section>
+  </div>
+
+  <p class="reading-note">The observatory is a read-only instrument. It does not start, stop or steer Gochu, and it never summarizes research with another model. <a href="/about">How to read this record →</a></p>
+</main>
+{{template "footer" .}}{{end}}

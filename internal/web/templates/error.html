@@ -1,0 +1,12 @@
+{{define "error"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Observatory error</p>
+    <h1>This page could not be rendered</h1>
+    <p class="lede">{{default .Message "The observatory encountered an unexpected error."}}</p>
+  </header>
+  <p>The research record has not been changed. If the problem persists, the operational status page may show which dependency is unavailable.</p>
+  <p><a class="arrow-link" href="/status">Operational status <span aria-hidden="true">→</span></a></p>
+  <p class="small">Request {{default .RequestID "unknown"}}</p>
+</main>
+{{template "footer" .}}{{end}}

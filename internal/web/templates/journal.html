@@ -1,0 +1,53 @@
+{{define "journal"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Field journal</p>
+    <h1>Journal</h1>
+    <p class="lede">A chronological account of Gochu's exploration, assembled from canonical research records. Raw execution steps live in <a href="/activity">activity</a>.</p>
+  </header>
+
+  {{template "freshness" .Freshness}}
+
+  <nav class="filters" aria-label="Journal filters">
+    {{range .Filters}}
+      <a href="/journal?type={{queryEscape .Key}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>
+    {{end}}
+  </nav>
+
+  {{if .Entries}}
+  <ol class="timeline journal-feed">
+    {{range .Entries}}
+    <li class="timeline-item">
+      <div class="timeline-time">
+        <time datetime="{{.Time}}">{{timeShort .Time}}</time>
+        <span>{{dateShort .Time}}</span>
+      </div>
+      <div class="timeline-body entry-{{.Type}}">
+        <p class="entry-kicker">
+          {{.TypeLabel}}
+          {{with .ProvenanceLabel}} · {{.}}{{end}}
+          {{if .HarnessGenerated}} · harness-generated{{else if .ModelAuthored}} · model-authored{{end}}
+          {{with .Meta}} · {{.}}{{end}}
+        </p>
+        <h2>{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
+        {{with .Body}}<p>{{truncate . 420}}</p>{{end}}
+        {{if .Tags}}<p class="tags">{{range .Tags}}<span class="tag">{{.}}</span>{{end}}</p>{{end}}
+      </div>
+    </li>
+    {{end}}
+  </ol>
+
+  <nav class="pager" aria-label="Journal pages">
+    {{if gt .Offset 0}}<a href="/journal?type={{queryEscape .Filter}}&offset={{.PrevOffset}}">← Newer</a>{{else}}<span></span>{{end}}
+    <span class="pager-count">{{.Offset}}–{{add .Offset (len .Entries)}} of {{.Total}}</span>
+    {{if .HasMore}}<a href="/journal?type={{queryEscape .Filter}}&offset={{.NextOffset}}">Older →</a>{{else}}<span></span>{{end}}
+  </nav>
+  {{else if not .Freshness.Source}}
+  <p class="warning">The journal is unavailable: Gochu's API is unreachable and no cached records exist.</p>
+  {{else}}
+  <p class="empty">No records match this filter. Gochu has not accumulated that kind of history yet.</p>
+  {{end}}
+
+  <p class="reading-note">Observation batches are grouped here; open one to see the individual field notes and their features. <a href="/observations">Browse field notes →</a></p>
+</main>
+{{template "footer" .}}{{end}}

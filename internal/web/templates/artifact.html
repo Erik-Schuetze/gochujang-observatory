@@ -1,0 +1,48 @@
+{{define "artifact"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap record-page">
+  <header class="page-head">
+    <p class="eyebrow">Artifact · {{.Artifact.Kind}}</p>
+    <h1>{{.Artifact.Name}}</h1>
+    <p class="lede">A registered artifact from Gochu's laboratory. The observatory proxies bytes by artifact ID and never executes generated HTML or SVG in this page.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  <div class="record-grid">
+    <div>
+      {{if .Artifact.Retrievable}}
+        {{if and .Artifact.File.Inline (hasPrefix .Artifact.File.ContentType "image/")}}
+        <figure class="artifact-figure">
+          <img src="/laboratory/artifacts/{{.Artifact.ID}}/content" alt="{{.Artifact.Name}}" loading="lazy">
+          <figcaption><span class="fig-label">Artifact</span> {{.Artifact.Name}}</figcaption>
+        </figure>
+        {{else}}
+        <div class="artifact-actions">
+          <a class="button" href="/laboratory/artifacts/{{.Artifact.ID}}/content">Open content</a>
+          <span class="small">{{.Artifact.File.ContentType}} · {{byteCount .Artifact.File.SizeOnDisk}}</span>
+        </div>
+        <p class="small">Active content (HTML, SVG, JavaScript, XML) is forced to download as an attachment; it is never rendered in the observatory's origin.</p>
+        {{end}}
+      {{else}}
+      <p class="warning">This artifact's bytes are not retrievable. Metadata is preserved; nothing is fabricated to replace it.</p>
+      {{end}}
+
+      {{with jsonPairs .Artifact.Manifest}}
+      <section class="section"><div class="section-head"><h2>Manifest</h2></div>{{template "jsonpairs" .}}</section>
+      {{end}}
+    </div>
+
+    <aside class="record-rail">
+      <p class="eyebrow">Artifact ledger</p>
+      <dl class="ledger">
+        <div><dt>Kind</dt><dd>{{.Artifact.Kind}}</dd></div>
+        <div><dt>Retrievable</dt><dd>{{if .Artifact.Retrievable}}yes{{else}}no{{end}}</dd></div>
+        {{with .Artifact.Size}}<div><dt>Recorded size</dt><dd>{{byteCount (derefInt64 .)}}</dd></div>{{end}}
+        {{with .Artifact.Hash}}<div><dt>SHA-256</dt><dd class="mono hash">{{.}}</dd></div>{{end}}
+        {{with .Artifact.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        <div><dt>Recorded</dt><dd><time datetime="{{.Artifact.CreatedAt}}">{{dateTime .Artifact.CreatedAt}}</time></dd></div>
+      </dl>
+      <p class="rail-note">The recorded hash is the value at registration; the API does not re-hash the file on read.</p>
+    </aside>
+  </div>
+</main>
+{{template "footer" .}}{{end}}

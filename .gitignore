@@ -1,0 +1,21 @@
+# build output
+/bin/
+/dist/
+*.test
+*.out
+
+# local config and secrets
+.env
+.env.*
+*.token
+.cache/
+/var/cache/
+
+# test artifacts
+/screenshots/
+*.png.tmp
+
+# editor
+.idea/
+.vscode/
+.DS_Store

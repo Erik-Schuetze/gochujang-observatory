@@ -1,0 +1,42 @@
+{{define "episode"}}{{template "head" .}}{{template "masthead" .}}
+{{$root := .}}
+<main id="main" class="wrap record-page">
+  <header class="page-head">
+    <p class="eyebrow">Episode · {{if hasTag .Episode.Tags "harness-generated"}}harness-generated{{else}}model-authored{{end}} · <time datetime="{{.Episode.CreatedAt}}">{{dateTime .Episode.CreatedAt}}</time></p>
+    <h1>{{.Episode.Title}}</h1>
+    {{with .Episode.Outcome}}<p class="lede">Outcome: {{.}}</p>{{end}}
+    {{template "freshness" .Freshness}}
+  </header>
+
+  <div class="record-grid">
+    <div>
+      <article class="prose">
+        {{markdown .Episode.Summary}}
+      </article>
+
+      {{with .Episode.CausalSummary}}
+      <section class="section">
+        <div class="section-head"><h2>Recorded next step</h2><span class="tag">{{if hasTag $root.Episode.Tags "harness-generated"}}harness-generated{{else}}model-authored{{end}}</span></div>
+        <blockquote class="next-step">{{.}}</blockquote>
+      </section>
+      {{end}}
+    </div>
+
+    <aside class="record-rail">
+      <p class="eyebrow">Episode ledger</p>
+      <dl class="ledger">
+        {{with .Episode.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        <div><dt>Recorded</dt><dd><time datetime="{{.Episode.CreatedAt}}">{{dateTime .Episode.CreatedAt}}</time></dd></div>
+        <div><dt>Authorship</dt><dd>{{if hasTag .Episode.Tags "harness-generated"}}harness-generated{{else}}model-authored{{end}}</dd></div>
+        {{with .Episode.Outcome}}<div><dt>Outcome</dt><dd>{{.}}</dd></div>{{end}}
+      </dl>
+      {{if .Episode.Tags}}<p class="tags">{{range .Episode.Tags}}<span class="tag">{{.}}</span>{{end}}</p>{{end}}
+      {{if .Episode.Artifacts}}
+      <p class="eyebrow">Artifacts</p>
+      <ul class="plain-list">{{range .Episode.Artifacts}}<li><a href="/laboratory/artifacts/{{.}}">{{shortID .}}</a></li>{{end}}</ul>
+      {{end}}
+      <p class="rail-note">Episode text is written by Gochu. The harness labels fallback summaries and preserves them as recorded; the observatory does not promote them to findings.</p>
+    </aside>
+  </div>
+</main>
+{{template "footer" .}}{{end}}

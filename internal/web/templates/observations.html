@@ -1,0 +1,107 @@
+{{define "observations"}}{{template "head" .}}{{template "masthead" .}}
+{{$root := .}}
+<main id="main" class="wrap field-notes">
+  <header class="page-head">
+    <p class="eyebrow">Field notes</p>
+    <h1>Observations</h1>
+    <p class="lede">Everything Gochu recorded, with its world, trust level, parameters and features. Synthetic observations come from a harness-owned calibration instrument, not the external world.</p>
+  </header>
+
+  {{template "freshness" .Freshness}}
+
+  <div class="field-summary">
+    <dl class="ledger">
+      <div><dt>Matching records</dt><dd>{{.Total}}</dd></div>
+      {{range $trust, $n := .Evidence}}<div><dt>{{trust $trust}}</dt><dd>{{$n}}</dd></div>{{end}}
+    </dl>
+  </div>
+
+  <form class="filter-form" method="get" action="/observations" aria-label="Filter observations">
+    <label>World
+      <select name="world">
+        <option value="">all</option>
+        <option value="synthetic"{{if eq .Filter.World "synthetic"}} selected{{end}}>synthetic</option>
+        <option value="local"{{if eq .Filter.World "local"}} selected{{end}}>local</option>
+        <option value="compute"{{if eq .Filter.World "compute"}} selected{{end}}>compute</option>
+        <option value="web"{{if eq .Filter.World "web"}} selected{{end}}>web</option>
+      </select>
+    </label>
+    <label>Trust
+      <select name="trust">
+        <option value="">all</option>
+        <option value="harness"{{if eq .Filter.Trust "harness"}} selected{{end}}>harness</option>
+        <option value="local"{{if eq .Filter.Trust "local"}} selected{{end}}>local</option>
+        <option value="compute"{{if eq .Filter.Trust "compute"}} selected{{end}}>compute</option>
+        <option value="external"{{if eq .Filter.Trust "external"}} selected{{end}}>external</option>
+      </select>
+    </label>
+    <label>Session
+      <select name="session_id">
+        <option value="">all</option>
+        {{range $id, $_ := .Sessions}}<option value="{{$id}}"{{if eq $root.Filter.Session $id}} selected{{end}}>{{shortID $id}}</option>{{end}}
+      </select>
+    </label>
+    <label>Action
+      <input name="action" value="{{.Filter.Action}}" placeholder="probe">
+    </label>
+    <button type="submit">Filter</button>
+    <a class="quiet-link" href="/observations">reset</a>
+  </form>
+
+  {{if .Chart}}
+  <section class="section chart-section">
+    <div class="section-head"><h2>Probe record</h2><span class="count">synthetic world</span></div>
+    {{.Chart}}
+  </section>
+  {{end}}
+
+  {{if .Observations}}
+  <ol class="observation-list">
+    {{range .Observations}}
+    <li class="observation">
+      <details>
+        <summary>
+          <span class="obs-id mono">{{shortID .ID}}</span>
+          <span class="tag">{{world .World}}</span>
+          <span class="tag">{{trust .Trust}}</span>
+          <span class="obs-content">{{.Content}}</span>
+          <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time>
+        </summary>
+        <div class="obs-body">
+          <div class="obs-tables">
+            <div>
+              <p class="eyebrow">Parameters</p>
+              {{with jsonPairs .Params}}{{template "jsonpairs" .}}{{else}}<p class="muted">none</p>{{end}}
+            </div>
+            <div>
+              <p class="eyebrow">Features</p>
+              {{with jsonPairs .Features}}{{template "jsonpairs" .}}{{else}}<p class="muted">none</p>{{end}}
+            </div>
+          </div>
+          <dl class="meta-ledger">
+            {{with .SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+            <div><dt>Recorded</dt><dd><time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time></dd></div>
+            {{with .Source}}<div><dt>Source</dt><dd>{{.}}</dd></div>{{end}}
+            {{with .NoiseEstimate}}<div><dt>Noise estimate</dt><dd>{{num (derefFloat .)}}</dd></div>{{end}}
+            <div><dt>Held out</dt><dd>{{if .IsHeldout}}yes{{else}}no{{end}}</dd></div>
+            {{with .ContentHash}}<div><dt>Content hash</dt><dd class="mono hash">{{.}}</dd></div>{{end}}
+          </dl>
+          <p><a href="/observations/{{.ID}}">Open permanent record →</a></p>
+        </div>
+      </details>
+    </li>
+    {{end}}
+  </ol>
+
+  <nav class="pager" aria-label="Observation pages">
+    {{if gt .Offset 0}}<a href="/observations?world={{queryEscape .Filter.World}}&trust={{queryEscape .Filter.Trust}}&session_id={{queryEscape .Filter.Session}}&action={{queryEscape .Filter.Action}}&offset={{.PrevOffset}}">← Newer</a>{{else}}<span></span>{{end}}
+    <span class="pager-count">{{.Offset}}–{{add .Offset (len .Observations)}} of {{.Total}}</span>
+    {{if .HasMore}}<a href="/observations?world={{queryEscape .Filter.World}}&trust={{queryEscape .Filter.Trust}}&session_id={{queryEscape .Filter.Session}}&action={{queryEscape .Filter.Action}}&offset={{.NextOffset}}">Older →</a>{{else}}<span></span>{{end}}
+  </nav>
+  {{else if not .Freshness.Source}}
+  <p class="warning">Field notes are unavailable: Gochu's API is unreachable and no cached observations exist.</p>
+  {{else}}
+  <p class="empty">No observations match these filters. Gochu may not have recorded any in this world or session yet.</p>
+  {{end}}
+</main>
+{{template "footer" .}}{{end}}
