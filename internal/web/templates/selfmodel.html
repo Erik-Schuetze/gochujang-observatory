@@ -1,0 +1,52 @@
+{{define "selfmodel"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Self-model</p>
+    <h1>Measured capability, not self-description</h1>
+    <p class="lede">This page is reserved for harness-owned measurements of Gochu's prediction accuracy, failure modes and demonstrated learning. It does not invent personality, emotions or consciousness.</p>
+    {{template "freshness" .Freshness}}
+    {{if not .Freshness.Source}}<p class="warning">The self-model endpoint is unavailable: Gochu's API is unreachable and no cached record exists.</p>{{end}}
+  </header>
+
+  <section class="section">
+    {{if .Self.Available}}
+      <h2>Available measurements</h2>
+      <p>The API reports a self-model record. The observatory shows only fields the harness labels as measured.</p>
+      {{if .Self.ExpectedSources}}<ul class="plain-list">{{range .Self.ExpectedSources}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    {{else}}
+      <div class="empty-state">
+        <p class="eyebrow">Not yet measured</p>
+        <p><strong>{{default .Self.Reason "Gochu M1 does not implement a harness-owned operational self-model."}}</strong></p>
+        <p>The API returns no fabricated summary. When measured prediction accuracy, calibration, experiment verdicts or failure modes exist, they will appear here with their evidence.</p>
+      </div>
+    {{end}}
+  </section>
+
+  <div class="two-col">
+    <section class="section">
+      <div class="section-head"><h2>What is measured</h2></div>
+      <ul class="prose-list">
+        <li>Prediction error and Brier scores, when predictions are resolved by the harness.</li>
+        <li>Experiment criteria and verdicts, when an experiment is frozen and run.</li>
+        <li>Session budgets, tool use and failure states, as operational facts.</li>
+      </ul>
+    </section>
+    <section class="section">
+      <div class="section-head"><h2>What is not</h2></div>
+      <ul class="prose-list">
+        <li>Self-reported capability claims from the model.</li>
+        <li>Personality, preferences, emotions or consciousness.</li>
+        <li>Summaries produced by another language model.</li>
+      </ul>
+    </section>
+  </div>
+
+  {{with .Metrics}}
+  <section class="section">
+    <div class="section-head"><h2>Runtime metrics</h2><a class="quiet-link" href="/status">Operational status →</a></div>
+    <p class="small">These are operational measurements from the API, not evidence of research capability.</p>
+    <details class="inline-details"><summary>Gochu metrics</summary><pre class="console">{{jsonPretty .Gochu}}</pre></details>
+  </section>
+  {{end}}
+</main>
+{{template "footer" .}}{{end}}

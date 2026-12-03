@@ -1,0 +1,67 @@
+{{define "experiment"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap record-page">
+  <header class="page-head">
+    <p class="eyebrow">Experiment · {{kindLabel .Experiment.Mode}} · {{status .Experiment.Status}}</p>
+    <h1>{{.Experiment.Title}}</h1>
+    <p class="lede">A frozen experiment: protocol, criteria, result and conclusion as recorded by the harness.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  <div class="record-grid">
+    <div>
+      {{with .Experiment.Protocol}}
+      <section class="section"><div class="section-head"><h2>Protocol</h2></div><div class="prose">{{markdown .}}</div></section>
+      {{end}}
+
+      <section class="section">
+        <div class="section-head"><h2>Criteria</h2></div>
+        {{with jsonPairs .Experiment.Criteria}}{{template "jsonpairs" .}}{{else}}<p class="empty">No criteria recorded.</p>{{end}}
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2>Result</h2></div>
+        {{with jsonPairs .Experiment.Result}}{{template "jsonpairs" .}}{{else}}<p class="empty">No result recorded.</p>{{end}}
+      </section>
+
+      {{with .Experiment.Conclusion}}
+      <section class="section"><div class="section-head"><h2>Conclusion</h2></div><div class="prose">{{markdown .}}</div></section>
+      {{end}}
+
+      <section class="section">
+        <div class="section-head"><h2>Runs</h2><span class="count">{{len .Runs}}</span></div>
+        {{if .Runs}}
+        <table class="data-table compact">
+          <thead><tr><th>Run</th><th>Status</th><th>Exit</th><th>Seed</th><th>Wall time</th></tr></thead>
+          <tbody>
+            {{range .Runs}}
+            <tr><td class="mono">{{shortID .ID}}</td><td>{{status .Status}}</td><td>{{with .ExitCode}}{{.}}{{else}}—{{end}}</td><td>{{with .Seed}}{{.}}{{else}}—{{end}}</td><td>{{with .WallTime}}{{numP (derefFloat .) 2}} s{{else}}—{{end}}</td></tr>
+            {{end}}
+          </tbody>
+        </table>
+        {{else}}<p class="empty">No runs recorded.</p>{{end}}
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2>Artifacts</h2><span class="count">{{len .Artifacts}}</span></div>
+        {{if .Artifacts}}
+        <ul class="plain-list">{{range .Artifacts}}<li><a href="/laboratory/artifacts/{{.ID}}">{{.Name}}</a></li>{{end}}</ul>
+        {{else}}<p class="empty">No artifacts recorded for this experiment.</p>{{end}}
+      </section>
+    </div>
+
+    <aside class="record-rail">
+      <p class="eyebrow">Experiment ledger</p>
+      <dl class="ledger">
+        <div><dt>Mode</dt><dd>{{kindLabel .Experiment.Mode}}</dd></div>
+        <div><dt>Status</dt><dd>{{status .Experiment.Status}}</dd></div>
+        <div><dt>Entrypoint</dt><dd class="mono">{{.Experiment.Entrypoint}}</dd></div>
+        <div><dt>Code hash</dt><dd class="mono hash">{{.Experiment.CodeHash}}</dd></div>
+        {{with .Experiment.QuestionID}}<div><dt>Question</dt><dd><a href="/investigations/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        {{with .Experiment.PredictionID}}<div><dt>Prediction</dt><dd class="mono">{{shortID .}}</dd></div>{{end}}
+        <div><dt>Recorded</dt><dd><time datetime="{{.Experiment.CreatedAt}}">{{dateTime .Experiment.CreatedAt}}</time></dd></div>
+      </dl>
+      <p class="rail-note">Only confirmatory experiments support a conclusion. Exploratory experiments are tinkering and are labeled as such.</p>
+    </aside>
+  </div>
+</main>
+{{template "footer" .}}{{end}}

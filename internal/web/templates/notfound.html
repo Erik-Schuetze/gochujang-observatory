@@ -1,0 +1,11 @@
+{{define "notfound"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">404</p>
+    <h1>No record here</h1>
+    <p class="lede">This address does not correspond to a recorded page or an immutable research ID.</p>
+  </header>
+  <p><a class="arrow-link" href="/">Return to the observatory <span aria-hidden="true">→</span></a></p>
+  <p class="small">Request {{default .RequestID "unknown"}}</p>
+</main>
+{{template "footer" .}}{{end}}

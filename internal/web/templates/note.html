@@ -1,0 +1,33 @@
+{{define "note"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap record-page">
+  <header class="page-head">
+    <p class="eyebrow">Research note · model-authored · <time datetime="{{.Note.CreatedAt}}">{{dateTime .Note.CreatedAt}}</time></p>
+    <h1>Research note</h1>
+    <p class="lede">Recorded by the harness as Gochu's own working text. It is evidence of what Gochu wrote, not a verified finding.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  <div class="record-grid">
+    <article class="prose">
+      {{markdown .Note.Text}}
+    </article>
+
+    <aside class="record-rail">
+      <p class="eyebrow">Note ledger</p>
+      <dl class="ledger">
+        {{with .Note.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        <div><dt>Recorded</dt><dd><time datetime="{{.Note.CreatedAt}}">{{dateTime .Note.CreatedAt}}</time></dd></div>
+        <div><dt>Authorship</dt><dd>model-authored</dd></div>
+        <div><dt>Cited observations</dt><dd>{{len .Note.ObservationIDs}}</dd></div>
+      </dl>
+      {{if .Observations}}
+      <p class="eyebrow">Cited evidence</p>
+      <ul class="plain-list">
+        {{range .Observations}}<li><a href="/observations/{{.ID}}">{{shortID .ID}}</a> <span class="tag">{{world .World}}</span></li>{{end}}
+      </ul>
+      {{end}}
+      <p class="rail-note">A note is not promoted to a theory or finding by the observatory. Those transitions exist only when the harness records them.</p>
+    </aside>
+  </div>
+</main>
+{{template "footer" .}}{{end}}

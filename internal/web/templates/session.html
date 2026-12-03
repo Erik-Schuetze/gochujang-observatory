@@ -1,0 +1,92 @@
+{{define "session"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap record-page">
+  <header class="page-head">
+    <p class="eyebrow">Session · {{provenance .Session.Provenance}} · {{status .Session.Status}}</p>
+    <h1>Session {{shortID .Session.ID}}</h1>
+    {{with .Session.Summary}}<p class="lede">{{.}}</p>{{end}}
+    {{template "freshness" .Freshness}}
+  </header>
+
+  <div class="record-grid">
+    <div>
+      <section class="section">
+        <div class="section-head"><h2>Episodes</h2><span class="count">{{len .Episodes}}</span></div>
+        {{if .Episodes}}
+        {{range .Episodes}}
+        <article class="record-note">
+          <p class="entry-kicker">{{if hasTag .Tags "harness-generated"}}harness-generated{{else}}model-authored{{end}} · <time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time></p>
+          <h3><a href="/episodes/{{.ID}}">{{.Title}}</a></h3>
+          <p>{{truncate .Summary 420}}</p>
+        </article>
+        {{end}}
+        {{else}}<p class="empty">No episode was recorded for this session.</p>{{end}}
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2>Notes</h2><span class="count">{{len .Notes}}</span></div>
+        {{if .Notes}}
+        {{range .Notes}}
+        <article class="record-note">
+          <p class="entry-kicker">Model-authored · <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></p>
+          <p><a href="/notes/{{.ID}}">{{firstLine .Text}}</a></p>
+        </article>
+        {{end}}
+        {{else}}<p class="empty">No notes were recorded in this session.</p>{{end}}
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2>Questions</h2><span class="count">{{len .Questions}}</span></div>
+        {{if .Questions}}
+        <ul class="question-list">
+          {{range .Questions}}<li><a href="/investigations/{{.ID}}">{{.Text}}</a> <span class="tag">{{status .Status}}</span></li>{{end}}
+        </ul>
+        {{else}}<p class="empty">No questions were recorded in this session.</p>{{end}}
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2>Observations</h2><span class="count">{{len .Observations}}</span><a class="quiet-link" href="/observations?session_id={{.Session.ID}}">Field notes →</a></div>
+        <p>{{plural (len .Observations) "observation" "observations"}} recorded. The complete feature record is in the field notes.</p>
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2>Recent activity</h2><a class="quiet-link" href="/activity?session_id={{.Session.ID}}">Raw activity →</a></div>
+        {{if .Activity}}
+        <table class="data-table compact">
+          <thead><tr><th>n</th><th>Phase</th><th>Kind</th><th>Status</th><th>Time</th></tr></thead>
+          <tbody>
+            {{range .Activity}}
+            <tr><td class="mono">{{.N}}</td><td>{{.Phase}}</td><td><a href="/activity/{{.ID}}">{{.Kind}}</a></td><td>{{.Status}}</td><td><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td></tr>
+            {{end}}
+          </tbody>
+        </table>
+        {{else}}<p class="empty">No steps are recorded.</p>{{end}}
+      </section>
+    </div>
+
+    <aside class="record-rail">
+      <p class="eyebrow">Session ledger</p>
+      <dl class="ledger">
+        <div><dt>Provenance</dt><dd>{{provenance .Session.Provenance}}</dd></div>
+        <div><dt>Status</dt><dd>{{status .Session.Status}}</dd></div>
+        <div><dt>Started</dt><dd><time datetime="{{.Session.StartedAt}}">{{dateTime .Session.StartedAt}}</time></dd></div>
+        {{with .Session.EndedAt}}<div><dt>Ended</dt><dd><time datetime="{{deref .}}">{{dateTime (deref .)}}</time></dd></div>{{end}}
+        {{with .Session.DurationSeconds}}<div><dt>Duration</dt><dd>{{numP (derefFloat .) 1}} s</dd></div>{{end}}
+        <div><dt>Mode</dt><dd>{{default (deref .Session.Mode) "unknown"}}</dd></div>
+        {{with .Session.Trigger}}<div><dt>Trigger</dt><dd>{{deref .}}</dd></div>{{end}}
+        <div><dt>Last step</dt><dd>{{.Session.LastStep}}</dd></div>
+      </dl>
+
+      {{with jsonPairs .Session.ModelMeta}}
+      <details class="rail-details"><summary>Model metadata</summary>{{template "jsonpairs" .}}</details>
+      {{end}}
+      {{with jsonPairs .Session.Budget}}
+      <details class="rail-details"><summary>Budget</summary>{{template "jsonpairs" .}}</details>
+      {{end}}
+      {{with jsonPairs .Session.Config}}
+      <details class="rail-details"><summary>Configuration</summary>{{template "jsonpairs" .}}</details>
+      {{end}}
+      <p class="rail-note">Session provenance is harness-derived. The observatory does not infer it from research prose.</p>
+    </aside>
+  </div>
+</main>
+{{template "footer" .}}{{end}}

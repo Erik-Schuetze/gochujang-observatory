@@ -1,0 +1,68 @@
+{{define "activity_detail"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap record-page">
+  <header class="page-head">
+    <p class="eyebrow">Raw step {{.Step.N}} · {{.Step.Phase}} · {{.Step.Kind}} · {{.Step.Status}}</p>
+    <h1>Step {{.Step.N}}</h1>
+    <p class="lede">A harness-recorded execution step. Tool arguments may be Gochu's words; results are harness records. Model text is not a verified fact.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  {{if .Detail.IsModelText}}
+  <p class="warning"><span class="tag">Model output</span> Everything below in the model section is assistant text or a truncated reasoning excerpt recorded by the harness. It is not a harness fact.</p>
+  {{end}}
+
+  <div class="record-grid">
+    <div>
+      {{if .Detail.IsModelText}}
+        {{with .Detail.Content}}
+        <section class="section"><div class="section-head"><h2>Assistant text</h2></div><pre class="console model-text">{{.}}</pre></section>
+        {{end}}
+        {{with .Detail.Reasoning}}
+        <section class="section"><div class="section-head"><h2>Reasoning excerpt</h2><span class="tag">truncated · model output</span></div><pre class="console model-text">{{.}}</pre></section>
+        {{end}}
+        {{if .Detail.ToolCalls}}
+        <section class="section"><div class="section-head"><h2>Tool calls</h2></div>
+          <ul class="plain-list">{{range .Detail.ToolCalls}}<li><span class="mono">{{.Name}}</span><pre class="console">{{jsonPretty .Arguments}}</pre></li>{{end}}</ul>
+        </section>
+        {{end}}
+      {{else}}
+        {{with .Detail.Args}}
+        <section class="section"><div class="section-head"><h2>Arguments</h2></div><pre class="console">{{.}}</pre></section>
+        {{end}}
+        {{with .Detail.Result}}
+        <section class="section"><div class="section-head"><h2>Result</h2></div><pre class="console">{{.}}</pre></section>
+        {{end}}
+        {{with .Detail.Code}}
+        <section class="section"><div class="section-head"><h2>Code</h2></div><pre class="console">{{.}}</pre></section>
+        {{end}}
+        {{with .Detail.Stdout}}
+        <section class="section"><div class="section-head"><h2>stdout</h2></div><pre class="console">{{.}}</pre></section>
+        {{end}}
+        {{with .Detail.Stderr}}
+        <section class="section"><div class="section-head"><h2>stderr</h2></div><pre class="console">{{.}}</pre></section>
+        {{end}}
+      {{end}}
+
+      <section class="section">
+        <div class="section-head"><h2>Raw detail</h2></div>
+        <details class="inline-details"><summary>Recorded JSON</summary><pre class="console">{{jsonPretty .Step.Detail}}</pre></details>
+      </section>
+    </div>
+
+    <aside class="record-rail">
+      <p class="eyebrow">Step ledger</p>
+      <dl class="ledger">
+        <div><dt>Step id</dt><dd class="mono">{{.Step.ID}}</dd></div>
+        <div><dt>Session</dt><dd><a href="/sessions/{{.Step.SessionID}}">{{shortID .Step.SessionID}}</a></dd></div>
+        <div><dt>Phase</dt><dd>{{.Step.Phase}}</dd></div>
+        <div><dt>Kind</dt><dd>{{.Step.Kind}}</dd></div>
+        <div><dt>Status</dt><dd>{{.Step.Status}}</dd></div>
+        <div><dt>Recorded</dt><dd><time datetime="{{.Step.CreatedAt}}">{{dateTime .Step.CreatedAt}}</time></dd></div>
+        <div><dt>Model text</dt><dd>{{if .Detail.IsModelText}}yes{{else}}no{{end}}</dd></div>
+      </dl>
+      <p><a class="quiet-link" href="/activity?session_id={{queryEscape .Step.SessionID}}">Session activity →</a></p>
+      <p class="rail-note">The observatory never executes recorded code or HTML. Values are displayed as escaped text.</p>
+    </aside>
+  </div>
+</main>
+{{template "footer" .}}{{end}}

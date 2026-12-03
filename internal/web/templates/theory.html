@@ -1,0 +1,32 @@
+{{define "theory"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap record-page">
+  <header class="page-head">
+    <p class="eyebrow">Theory v{{.Theory.Version}} · {{status .Theory.Kind}}</p>
+    <h1>Theory {{shortID .Theory.ID}}</h1>
+    <p class="lede">A recorded hypothesis. Older versions remain queryable; superseding does not delete evidence.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  <div class="record-grid">
+    <article class="prose">
+      {{markdown .Theory.Statement}}
+      {{with .Theory.Mechanism}}<h2>Mechanism</h2>{{markdown .}}{{end}}
+      {{with .Theory.Assumptions}}<h2>Assumptions</h2>{{markdown .}}{{end}}
+    </article>
+
+    <aside class="record-rail">
+      <p class="eyebrow">Theory ledger</p>
+      <dl class="ledger">
+        <div><dt>Version</dt><dd>{{.Theory.Version}}</dd></div>
+        {{with .Theory.Confidence}}<div><dt>Confidence</dt><dd>{{numP (derefFloat .) 2}}</dd></div>{{end}}
+        {{with .Theory.QuestionID}}<div><dt>Question</dt><dd><a href="/investigations/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        {{with .Theory.Supersedes}}<div><dt>Supersedes</dt><dd><a href="/theories/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        <div><dt>Recorded</dt><dd><time datetime="{{.Theory.CreatedAt}}">{{dateTime .Theory.CreatedAt}}</time></dd></div>
+      </dl>
+      {{with jsonPairs .Theory.Parameters}}<details class="rail-details"><summary>Parameters</summary>{{template "jsonpairs" .}}</details>{{end}}
+      {{with jsonPairs .Theory.Competing}}<details class="rail-details"><summary>Competing explanations</summary>{{template "jsonpairs" .}}</details>{{end}}
+      <p class="rail-note">Theory confidence is harness-recorded. The observatory does not turn it into a truth claim.</p>
+    </aside>
+  </div>
+</main>
+{{template "footer" .}}{{end}}
