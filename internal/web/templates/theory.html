@@ -1,14 +1,20 @@
 {{define "theory"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap record-page">
   <header class="page-head">
-    <p class="eyebrow">Theory v{{.Theory.Version}} · {{status .Theory.Kind}}</p>
+    <p class="eyebrow">Recorded hypothesis · v{{.Theory.Version}}</p>
     <h1>Theory {{shortID .Theory.ID}}</h1>
-    <p class="lede">A recorded hypothesis. Older versions remain queryable; superseding does not delete evidence.</p>
+    <p class="lede">A model-authored hypothesis, recorded during a Gochu session. Superseded versions stay in the record.</p>
     {{template "freshness" .Freshness}}
   </header>
 
   <div class="record-grid">
     <article class="prose">
+      {{with .Question}}
+      <div class="theory-context">
+        <p class="entry-kicker"><span class="entry-type">Investigation</span></p>
+        <p><a href="/investigations/{{.ID}}">{{.Text}}</a></p>
+      </div>
+      {{end}}
       {{markdown .Theory.Statement}}
       {{with .Theory.Mechanism}}<h2>Mechanism</h2>{{markdown .}}{{end}}
       {{with .Theory.Assumptions}}<h2>Assumptions</h2>{{markdown .}}{{end}}
@@ -18,14 +24,17 @@
       <p class="eyebrow">Theory ledger</p>
       <dl class="ledger">
         <div><dt>Version</dt><dd>{{.Theory.Version}}</dd></div>
-        {{with .Theory.Confidence}}<div><dt>Confidence</dt><dd>{{numP (derefFloat .) 2}}</dd></div>{{end}}
+        {{with .Theory.Confidence}}<div><dt>Recorded confidence</dt><dd>{{numP (derefFloat .) 2}}</dd></div>{{end}}
         {{with .Theory.QuestionID}}<div><dt>Question</dt><dd><a href="/investigations/{{.}}">{{shortID .}}</a></dd></div>{{end}}
         {{with .Theory.Supersedes}}<div><dt>Supersedes</dt><dd><a href="/theories/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        {{with .Theory.ModelKind}}<div><dt>Model kind</dt><dd>{{.}}</dd></div>{{end}}
         <div><dt>Recorded</dt><dd><time datetime="{{.Theory.CreatedAt}}">{{dateTime .Theory.CreatedAt}}</time></dd></div>
       </dl>
-      {{with jsonPairs .Theory.Parameters}}<details class="rail-details"><summary>Parameters</summary>{{template "jsonpairs" .}}</details>{{end}}
+      {{with jsonPairs .Theory.Parameters}}<details class="rail-details"><summary>Recorded parameters</summary>{{template "jsonpairs" .}}</details>{{end}}
+      {{if and .Theory.Competing (ne (printf "%s" .Theory.Competing) "[]") (ne (printf "%s" .Theory.Competing) "null")}}
       {{with jsonPairs .Theory.Competing}}<details class="rail-details"><summary>Competing explanations</summary>{{template "jsonpairs" .}}</details>{{end}}
-      <p class="rail-note">Theory confidence is harness-recorded. The observatory does not turn it into a truth claim.</p>
+      {{end}}
+      <p class="rail-note">Confidence and parameters were recorded by the harness when the theory was written.</p>
     </aside>
   </div>
 </main>

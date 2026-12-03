@@ -1,7 +1,6 @@
 package web
 
 import (
-	"html/template"
 	"net/http"
 	"sort"
 	"strings"
@@ -14,28 +13,10 @@ import (
 
 // -------------------------------------------------------------- investigations
 
-type ThreadCard struct {
-	Thread      gochu.ThreadSummary
-	Session     *gochu.Session
-	Calibration bool
-}
-
 type InvestigationListPage struct {
 	Base
-	Threads []ThreadCard
-}
-
-type InvestigationPage struct {
-	Base
-	Thread        gochu.Thread
-	Session       *gochu.Session
-	Episodes      []gochu.Episode
-	Notes         []gochu.Note
-	Calibration   bool
-	NextStep      string
-	NextStepModel bool
-	Chart         template.HTML
-	OriginEmpty   bool
+	Groups []InvestigationGroup
+	Total  int
 }
 
 func (s *Server) investigations(w http.ResponseWriter, r *http.Request) {
@@ -71,23 +52,42 @@ func (s *Server) investigations(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	cards := make([]ThreadCard, 0, len(threads))
-	for _, t := range threads {
-		var sess *gochu.Session
-		if t.Question.SessionID != nil {
-			if v, ok := sessions[*t.Question.SessionID]; ok {
-				sess = &v
-			}
+	// Load each thread so the list and the dossier share one set of counts.
+	full := make([]gochu.Thread, len(threads))
+	loaded := make([]bool, len(threads))
+	tg, tgctx := errgroup.WithContext(ctx)
+	tg.SetLimit(8)
+	for i := range threads {
+		i := i
+		id := threads[i].Question.ID
+		if id == "" {
+			continue
 		}
-		cards = append(cards, ThreadCard{Thread: t, Session: sess, Calibration: t.Question.Scope != nil && strings.Contains(strings.ToLower(*t.Question.Scope), "synthetic")})
+		tg.Go(func() error {
+			if v, _, err := s.loadThread(tgctx, id); err == nil {
+				full[i], loaded[i] = v, true
+			}
+			return nil
+		})
 	}
-	sort.Slice(cards, func(i, j int) bool {
-		return ParseTime(cards[i].Thread.Question.CreatedAt).After(ParseTime(cards[j].Thread.Question.CreatedAt))
-	})
+	_ = tg.Wait()
 
-	base := s.base(r, "/investigations", "Investigations — gochu.", "Permanent pages for Gochu's research questions and the evidence attached to them.")
+	items := make([]InvestigationItem, 0, len(threads))
+	for i, t := range threads {
+		if loaded[i] {
+			items = append(items, itemFromThread(full[i], sessions))
+			continue
+		}
+		items = append(items, itemFromSummary(t, sessions))
+	}
+
+	base := s.base(r, "/investigations", "Investigations — gochu.", "The questions Gochu has recorded, with the evidence, hypotheses and experiments attached to each.")
 	base.Freshness = s.freshness(ctx, meta)
-	s.render(w, r, "investigations", InvestigationListPage{Base: base, Threads: cards})
+	s.render(w, r, "investigations", InvestigationListPage{
+		Base:   base,
+		Groups: groupInvestigations(items),
+		Total:  len(items),
+	})
 }
 
 func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
@@ -110,10 +110,12 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		session  *gochu.Session
-		episodes []gochu.Episode
-		notes    []gochu.Note
-		allObs   []gochu.Observation
+		session    *gochu.Session
+		episodes   []gochu.Episode
+		notes      []gochu.Note
+		allObs     []gochu.Observation
+		runs       = make(map[string][]gochu.ExperimentRun)
+		questionID = thread.Question.ID
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	if thread.Question.SessionID != nil {
@@ -125,12 +127,6 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 			return nil
 		})
 		g.Go(func() error {
-			if v, _, err := s.loadEpisodes(gctx, gochu.EpisodeQuery{SessionID: sid, ListOptions: gochu.ListOptions{Limit: 100}}); err == nil {
-				episodes = v.Items
-			}
-			return nil
-		})
-		g.Go(func() error {
 			if v, _, err := s.loadNotes(gctx, gochu.NoteQuery{SessionID: sid, ListOptions: gochu.ListOptions{Limit: 100}}); err == nil {
 				notes = v.Items
 			}
@@ -138,38 +134,111 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	g.Go(func() error {
+		if v, _, err := s.loadEpisodes(gctx, gochu.EpisodeQuery{ListOptions: gochu.ListOptions{Limit: 500}}); err == nil {
+			episodes = v.Items
+		}
+		return nil
+	})
+	g.Go(func() error {
 		if v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{World: "synthetic", Action: "probe", ListOptions: gochu.ListOptions{Limit: 500}}); err == nil {
 			allObs = v.Items
 		}
 		return nil
 	})
+	for _, exp := range thread.Experiments {
+		expID := exp.ID
+		g.Go(func() error {
+			if v, _, err := s.loadRuns(gctx, gochu.RunQuery{ExperimentID: expID, ListOptions: gochu.ListOptions{Limit: 100}}); err == nil {
+				runs[expID] = v.Items
+			}
+			return nil
+		})
+	}
 	_ = g.Wait()
 
-	calibration := hasSyntheticOrigin(thread.OriginObservations)
-	nextStep := ""
-	nextModel := false
-	sort.Slice(episodes, func(i, j int) bool { return ParseTime(episodes[i].CreatedAt).After(ParseTime(episodes[j].CreatedAt)) })
-	for _, e := range episodes {
-		if e.CausalSummary != nil && strings.TrimSpace(*e.CausalSummary) != "" {
-			nextStep = *e.CausalSummary
-			nextModel = !HasTag(e.Tags, "harness-generated")
-			break
-		}
+	sessionEpisodes := episodesForSession(episodes, &thread)
+	linked := episodesTaggedWith(questionID, episodes)
+	linked = excludeEpisodes(linked, sessionEpisodes)
+
+	allEpisodes := make([]gochu.Episode, 0, len(sessionEpisodes)+len(linked))
+	allEpisodes = append(allEpisodes, sessionEpisodes...)
+	allEpisodes = append(allEpisodes, linked...)
+	sort.SliceStable(allEpisodes, func(i, j int) bool {
+		return ParseTime(allEpisodes[i].CreatedAt).After(ParseTime(allEpisodes[j].CreatedAt))
+	})
+
+	sort.SliceStable(notes, func(i, j int) bool {
+		return ParseTime(notes[i].CreatedAt).After(ParseTime(notes[j].CreatedAt))
+	})
+
+	experimentViews := make([]ExperimentView, 0, len(thread.Experiments))
+	for _, exp := range thread.Experiments {
+		experimentViews = append(experimentViews, ExperimentView{Experiment: exp, Runs: runViews(runs[exp.ID])})
 	}
+
 	points, series := probePoints(allObs)
+	figure := chart.ProbeFigure(points, series)
+
+	calibration := hasSyntheticOrigin(thread.OriginObservations)
+	mock := false
+	if session != nil {
+		mock = strings.EqualFold(session.Provenance, "mock")
+	}
 
 	base := s.base(r, "/investigations/"+id, truncatePlain(thread.Question.Text, 70)+" — gochu.", truncatePlain(thread.Question.Text, 155))
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "investigation", InvestigationPage{
-		Base:          base,
-		Thread:        thread,
-		Session:       session,
-		Episodes:      episodes,
-		Notes:         notes,
-		Calibration:   calibration,
-		NextStep:      nextStep,
-		NextStepModel: nextModel,
-		Chart:         chart.ProbeFigure(points, series),
-		OriginEmpty:   len(thread.OriginObservations) == 0,
+		Base:            base,
+		Thread:          thread,
+		Question:        thread.Question,
+		Session:         session,
+		SessionEpisodes: sessionEpisodes,
+		LinkedEpisodes:  linked,
+		Notes:           noteViews(notes),
+		Experiments:     experimentViews,
+		Predictions:     predictionViews(thread.Predictions),
+		Revisions:       thread.Revisions,
+		Calibration:     calibration,
+		Mock:            mock,
+		StatusKey:       investigationStatusKey(thread.Question.Status),
+		StatusLabel:     investigationStatusLabel(thread.Question.Status),
+		Counts:          countsFromThread(thread),
+		StatusNote:      statusNote(thread.Question, linked),
+		NextStep:        nextStepView(allEpisodes),
+		Conclusion:      conclusionView(thread.Experiments),
+		Chart:           figure,
+		HasChart:        figure != "",
+		OriginEmpty:     len(thread.OriginObservations) == 0,
 	})
+}
+
+func episodesForSession(episodes []gochu.Episode, thread *gochu.Thread) []gochu.Episode {
+	if thread.Question.SessionID == nil {
+		return nil
+	}
+	sid := *thread.Question.SessionID
+	var out []gochu.Episode
+	for _, e := range episodes {
+		if e.SessionID != nil && *e.SessionID == sid {
+			out = append(out, e)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return ParseTime(out[i].CreatedAt).After(ParseTime(out[j].CreatedAt))
+	})
+	return out
+}
+
+func excludeEpisodes(items []gochu.Episode, exclude []gochu.Episode) []gochu.Episode {
+	seen := make(map[string]bool, len(exclude))
+	for _, e := range exclude {
+		seen[e.ID] = true
+	}
+	out := make([]gochu.Episode, 0, len(items))
+	for _, e := range items {
+		if !seen[e.ID] {
+			out = append(out, e)
+		}
+	}
+	return out
 }

@@ -15,21 +15,23 @@ import (
 func entriesFromSessions(items []gochu.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
-		summary := ""
-		if v.Summary != nil {
-			summary = *v.Summary
+		meta := "Mode " + defaultStr(deref(v.Mode), "unknown") + " · " + StatusLabel(v.Status)
+		if v.LastStep > 0 {
+			meta += " · " + strconv.Itoa(v.LastStep) + " steps"
+		}
+		if v.DurationSeconds != nil && *v.DurationSeconds > 0 {
+			meta += " · " + fmt.Sprintf("%.0fs", *v.DurationSeconds)
 		}
 		out = append(out, Entry{
 			Type:            "session",
 			TypeLabel:       "Session",
 			ID:              v.ID,
 			Title:           "Session " + shortID(v.ID),
-			Body:            summary,
 			Href:            "/sessions/" + v.ID,
 			Time:            v.StartedAt,
 			Provenance:      v.Provenance,
 			ProvenanceLabel: ProvenanceLabel(v.Provenance),
-			Meta:            "Mode " + defaultStr(deref(v.Mode), "unknown") + " · " + StatusLabel(v.Status),
+			Meta:            meta,
 		})
 	}
 	return out
@@ -49,7 +51,7 @@ func entriesFromEpisodes(items []gochu.Episode, sessions map[string]gochu.Sessio
 			TypeLabel:        "Episode",
 			ID:               v.ID,
 			Title:            v.Title,
-			Body:             v.Summary,
+			Body:             entryEpisodeBody(v),
 			Href:             "/episodes/" + v.ID,
 			Time:             v.CreatedAt,
 			Provenance:       prov,
@@ -76,7 +78,7 @@ func entriesFromNotes(items []gochu.Note, sessions map[string]gochu.Session) []E
 			Type:            "note",
 			TypeLabel:       "Note",
 			ID:              v.ID,
-			Title:           FirstLine(v.Text),
+			Title:           entryFirstLine(v.Text),
 			Body:            AfterFirstLine(v.Text),
 			Href:            "/notes/" + v.ID,
 			Time:            v.CreatedAt,
@@ -97,13 +99,17 @@ func entriesFromQuestions(items []gochu.Question, sessions map[string]gochu.Sess
 				prov = s.Provenance
 			}
 		}
-		body := KindLabel(v.Kind) + " · " + StatusLabel(v.Status)
-		if v.Scope != nil && *v.Scope != "" {
-			body += " · " + *v.Scope
+		meta := KindLabel(v.Kind) + " · recorded status " + StatusLabel(v.Status)
+		body := ""
+		if v.MeasurableOutcome != nil {
+			body = strings.TrimSpace(*v.MeasurableOutcome)
+		}
+		if body == "" && v.Scope != nil {
+			body = strings.TrimSpace(*v.Scope)
 		}
 		out = append(out, Entry{
 			Type:            "question",
-			TypeLabel:       "Question",
+			TypeLabel:       "Investigation",
 			ID:              v.ID,
 			Title:           v.Text,
 			Body:            body,
@@ -112,6 +118,7 @@ func entriesFromQuestions(items []gochu.Question, sessions map[string]gochu.Sess
 			Provenance:      prov,
 			ProvenanceLabel: ProvenanceLabel(prov),
 			ModelAuthored:   true,
+			Meta:            meta,
 		})
 	}
 	return out
@@ -285,11 +292,13 @@ func observationBatches(items []gochu.Observation, sessions map[string]gochu.Ses
 		var body string
 		switch {
 		case b.world == "synthetic" && b.action == "probe":
-			body = fmt.Sprintf("%d synthetic probe draws", b.count)
+			body = fmt.Sprintf("%d synthetic probe %s", b.count, pluralWord(b.count, "draw", "draws"))
 		case b.world == "local":
-			body = fmt.Sprintf("%d local measurements", b.count)
+			body = fmt.Sprintf("%d local %s", b.count, pluralWord(b.count, "measurement", "measurements"))
+		case b.world == "discover":
+			body = fmt.Sprintf("%d discovery %s", b.count, pluralWord(b.count, "observation", "observations"))
 		default:
-			body = fmt.Sprintf("%d %s observations", b.count, strings.ReplaceAll(b.world, "_", " "))
+			body = fmt.Sprintf("%d %s %s", b.count, strings.ReplaceAll(b.world, "_", " "), pluralWord(b.count, "observation", "observations"))
 		}
 		href := "/observations?world=" + url.QueryEscape(b.world)
 		if b.action != "" {
@@ -302,7 +311,7 @@ func observationBatches(items []gochu.Observation, sessions map[string]gochu.Ses
 			Type:            "observations",
 			TypeLabel:       "Observations",
 			Title:           body,
-			Body:            WorldLabel(b.world) + " · " + TrustNote(b.world),
+			Body:            TrustNote(b.world),
 			Href:            href,
 			Time:            b.last,
 			Provenance:      prov,
