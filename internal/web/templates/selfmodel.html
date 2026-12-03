@@ -3,50 +3,36 @@
   <header class="page-head">
     <p class="eyebrow">Self-model</p>
     <h1>Self-model</h1>
-    <p class="lede">Harness-owned measurements of Gochu's prediction accuracy, failure modes and demonstrated learning.</p>
+    <p class="lede">Harness-owned measurements of Gochu's prediction accuracy, experiment outcomes and failure modes.</p>
     {{template "freshness" .Freshness}}
-    {{if not .Freshness.Source}}<p class="warning">The self-model endpoint is unavailable: Gochu's API is unreachable and no cached record exists.</p>{{end}}
   </header>
 
   <section class="section">
     {{if .Self.Available}}
-      <h2>Available measurements</h2>
-      <p>The API reports a self-model record. The observatory shows only fields the harness labels as measured.</p>
-      {{if .Self.ExpectedSources}}<ul class="plain-list">{{range .Self.ExpectedSources}}<li>{{.}}</li>{{end}}</ul>{{end}}
+      <div class="section-head"><h2>Recorded measurements</h2></div>
+      <p>The harness reports a self-model record for Gochu.</p>
+      {{if .Self.ExpectedSources}}
+      <details class="technical-details">
+        <summary>Expected sources</summary>
+        <ul class="plain-list">{{range .Self.ExpectedSources}}<li>{{.}}</li>{{end}}</ul>
+      </details>
+      {{end}}
     {{else}}
       <div class="empty-state">
         <p class="eyebrow">Not yet measured</p>
-        <p><strong>{{default .Self.Reason "No harness-owned operational self-model has been recorded."}}</strong></p>
-        <p>Measured prediction accuracy, calibration, experiment verdicts and failure modes appear here with their evidence.</p>
+        <p><strong>{{default .Self.Reason "The harness has not published a self-model."}}</strong></p>
+        <p>Prediction accuracy, experiment outcomes and failure modes appear here once the harness records them.</p>
+        <p><a class="quiet-link" href="/status">Operational status →</a></p>
       </div>
     {{end}}
   </section>
 
-  <div class="two-col">
-    <section class="section">
-      <div class="section-head"><h2>What is measured</h2></div>
-      <ul class="prose-list">
-        <li>Prediction error and Brier scores, when predictions are resolved by the harness.</li>
-        <li>Experiment criteria and verdicts, when an experiment is frozen and run.</li>
-        <li>Session budgets, tool use and failure states, as operational facts.</li>
-      </ul>
-    </section>
-    <section class="section">
-      <div class="section-head"><h2>Out of scope</h2></div>
-      <ul class="prose-list">
-        <li>Self-reported capability claims from the model.</li>
-        <li>Personality, preferences, emotions or consciousness.</li>
-        <li>Summaries produced by another language model.</li>
-      </ul>
-    </section>
-  </div>
-
   {{with .Metrics}}
-  <section class="section">
-    <div class="section-head"><h2>Runtime metrics</h2><a class="quiet-link" href="/status">Operational status →</a></div>
-    <p class="small">Operational measurements from the API.</p>
-    <details class="inline-details"><summary>Gochu metrics</summary><pre class="console">{{jsonPretty .Gochu}}</pre></details>
-  </section>
+  <details class="technical-details">
+    <summary>Runtime metrics reported by the API</summary>
+    <pre class="console">{{jsonPretty .Gochu}}</pre>
+    <p><a class="quiet-link" href="/status">Operational status →</a></p>
+  </details>
   {{end}}
 </main>
 {{template "footer" .}}{{end}}
