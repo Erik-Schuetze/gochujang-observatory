@@ -344,6 +344,23 @@ func TestStaleAndSequenceConflict(t *testing.T) {
 	}
 }
 
+func TestRetainedSupersededGenerationIsStale(t *testing.T) {
+	e := newEnv(t, 1)
+	first := buildGeneration(t, 1, baseCounts(), []byte(`{"state":"a"}`), nil)
+	e.publish(first)
+	e.publish(buildGeneration(t, 2, baseCounts(), []byte(`{"state":"b"}`), nil))
+
+	// The first generation is still retained as a predecessor, but replaying it
+	// must be rejected as stale rather than accepted as a duplicate.
+	resp, body := e.begin(first.raw)
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), "stale_generation") {
+		t.Fatalf("expected stale_generation, got %d %s", resp.StatusCode, body)
+	}
+	if !strings.Contains(string(body), "current_sequence") {
+		t.Fatalf("stale response missing current_sequence: %s", body)
+	}
+}
+
 func TestChecksumAndSizeMismatch(t *testing.T) {
 	e := newEnv(t, 1)
 	status := []byte(`{"state":"thinking"}`)
