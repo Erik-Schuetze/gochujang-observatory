@@ -2,6 +2,13 @@
 
 The observatory is a standalone Go application deployed to the existing k3s cluster through the homecluster GitOps repository. It is not installed on the workstation and does not share Gochu's filesystem.
 
+## Current status (2026-12-03)
+
+- Image published: `ghcr.io/erik-schuetze/gochujang-observatory:sha-578b384@sha256:c443611a6f335d2880ef34a121c6db9bf0c6fad229e6abacddc69d7a26df51e5` (anonymous pull verified).
+- homecluster PR **#32** is open and validated with `kubectl apply --dry-run=server`; it was intentionally **not merged** per the owner's instruction. No observatory workload is running.
+- The `gochu-observatory` namespace and the manual API-token Secret were pre-created during validation. The namespace is empty; no Deployment/Service exists until the PR is merged.
+- To deploy, merge the PR, create/confirm the Secret, wait for Argo sync, rolling-restart Caddy, and verify DNS/TLS. The site will initially show the honest unreachable state because the cluster→workstation route is still a follow-up.
+
 ## Topology
 
 ```text
@@ -163,8 +170,8 @@ curl -I https://gochu.erik-schuetze.dev/
 
 ## Image digest
 
-Populate after the first successful Actions run:
-
 ```text
-image: ghcr.io/erik-schuetze/gochujang-observatory:sha-<short>@sha256:<digest>
+ghcr.io/erik-schuetze/gochujang-observatory:sha-578b384@sha256:c443611a6f335d2880ef34a121c6db9bf0c6fad229e6abacddc69d7a26df51e5
 ```
+
+The workflow reports the digest in its summary; the same value is pinned in `homecluster/gochu-observatory/deployment.yaml`.
