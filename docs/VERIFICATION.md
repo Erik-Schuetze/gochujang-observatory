@@ -1,107 +1,114 @@
 # Verification record
 
-Date: 2026-12-03. Gochu API verified at `0.1.0`, schema 1, with 2 real sessions and 39 observations.
+Date: 2026-12-03. Gochu API 0.1.0, schema 1, real research data.
 
 ## Build and tests
 
 ```sh
 gofmt -l cmd internal web          # no output
-go vet ./...                       # pass
-go test ./...                      # pass
-go test -race ./...                # pass
-go build ./...                     # pass
+go vet -mod=vendor ./...           # pass
+go test -mod=vendor -race ./...    # pass
 ```
 
-Coverage includes:
+CI (`Erik-Schuetze/gochujang-observatory`):
 
-- Markdown/XSS: raw HTML inert, scripts/handlers/`javascript:`/`data:` rejected, safe links preserved, GFM tables, chroma code, footnotes, snippet marking, real episode summary.
-- API client: bearer header, fixed paths, JSON decode, 401 mapping, 503 health body, no redirect following, ID validation, offline classification, query construction.
-- Cache: live → fresh TTL, stale-while-error, no-cache error, stats.
-- Config: loopback defaults, non-loopback token requirement, bad scheme/path/credentials rejection.
-- Web: freshness and operational states (active/idle/stale/unreachable), probe points, artifact content-type safety, content-length parsing, text helpers, template parsing and empty Home rendering.
-- Chart: SVG output, session markers, empty input.
+- PR #1 tests passed (`47164807261`); merged to main as `b92027c`.
+- Main push `47165311368`: test, frontend image and ingest image all passed.
+- Tag `v0.2.0-ingest.1` (`a1d72ad`, branch `gochu-ingest-fix`) rebuilt both
+  images after the stale-ordering fix (`47166051680`, pass).
 
-## Contrast
+The frontend boundary check keeps `database/sql`, `os/exec`, SSH and
+`go-sqlite3` out of `cmd/observatory` and the web/config/gochu packages. The
+receiver intentionally uses `modernc.org/sqlite` (pure Go).
 
-```sh
-python3 scripts/contrast.py
-```
+## Ingestion unit tests (`internal/ingest`)
 
-All body/metadata/accent pairs pass WCAG AA in both themes:
+Covered:
 
-| Pair | Light | Dark |
-|---|---|---|
-| ink / paper | 14.07:1 | 14.28:1 |
-| muted / paper | 5.75:1 | 8.30:1 |
-| faint / paper | 4.87:1 | 6.09:1 |
-| accent / paper | 6.04:1 | 5.68:1 |
-| accent / raised | 6.41:1 | 5.22:1 |
-| moss-ink / paper | 5.26:1 | 6.85:1 |
+- canonical JSON matches the publisher's `json.dumps(ensure_ascii=False,
+  sort_keys=True, separators=(",",":"))` form, including nested sort and
+  non-ASCII text;
+- manifest identity, and rejection of a bad checksum, malformed JSON and an
+  unsupported protocol version;
+- malformed manifests, wrong size, wrong artifact checksum;
+- path traversal rejection (generation ids and artifact digests are
+  regex-validated) and symlink rejection on commit (`unsafe_path`);
+- stale sequence, source mismatch and sequence conflict;
+- retained-but-superseded replay returns `409 stale_generation` (regression);
+- idempotent begin/commit, duplicate snapshot upload to an active generation
+  (content unchanged), interrupted upload leaves no partial file;
+- failed commit (non-SQLite snapshot) leaves `current.json` untouched;
+- retention (active + N predecessors) and unreferenced-blob GC;
+- health/status endpoints and unauthenticated health probe.
 
-`#747D69` moss is used only as a decorative/large accent in light mode.
+## Real-data end-to-end (local, no mocks)
 
-## Real-data rendering
+Ran the real publisher (`bin/gochu-publish`) against the real canonical database
+with the real replica API (`bin/gochu-api --mode replica`) and the actual
+observatory binary.
 
-Ran a second Gochu API instance on loopback (`--port 8092`) and the observatory at `:8090`. Every route returned 200 with no template errors or `<no value>`:
+Real snapshot: 3 sessions, 77 steps, 39 observations, 1 question, 3 episodes,
+2 notes, 4 retrieval-log rows, 0 artifacts; source `src-a3681e…`, schema 1.
 
-`/`, `/journal`, `/investigations`, `/investigations/Q-34…`, `/observations`, `/observations/OBS-…`, `/laboratory`, `/archive`, `/self-model`, `/status`, `/activity`, `/activity/29`, `/activity/26`, `/episodes/EP-…` (both), `/notes/N-…` (both), `/sessions/S-…` (both), `/about`, `/atlas`.
-
-Verified against the real record:
-
-- Home centerpiece: the formal question `Q-34b113faab99b166`; the synthetic calibration notice; latest developments including the incomplete second session, the self-correction note, the first episode and the question.
-- Journal: 10 entries assembled from 2 sessions, 2 episodes, 2 notes, 1 question and 3 observation batches (13 synthetic probes, 22 synthetic probes, 4 local measurements).
-- Investigation: 5 cited origin observations, 0 theories/predictions/experiments, session record, model-authored next step, full-width probe figure.
-- Field Notes: 39 observations, trust split 35 harness / 4 local, filters, probe figure with both sessions.
-- Laboratory: 0 experiments/predictions/artifacts, 1 ad hoc `python_run` (step 29) with stdout and collapsible code; explicit “not a frozen experiment.”
-- Archive: memory counts, recent notes, retrieval log, empty skills, self-model unavailable.
-- Self-model: “Not yet measured” with the API’s reason.
-- Status: live API, DB ok, status export age/stale, counts/budgets, cache stats, reported (not live) model metadata.
-
-## Offline / reconnect
-
-Stopped the local API while the observatory had a warm cache:
-
-- Home showed `Cached view`, `Connection lost`, “Last reported token budget reached · 2026-12-03 16:28 UTC,” and no `Live` label.
-- `/api/live` returned `state: unreachable`, `source: cached`, `upstream_ok: false`, `error_class: cached`.
-- Journal showed `Cached view` and the last-success time.
-- No cached `running` state was presented as current.
-
-Restarted the API; the next requests returned `source: live`, `upstream_ok: true`, and the cache banner disappeared. A cold-cache offline run shows the explicit “unavailable, not absent” warnings rather than empty-state falsehoods.
-
-## Security checks
-
-- CSP and companion headers on HTML/JSON responses (`scripts/verify-headers.sh`).
-- No cookie is set; no login exists; no write route exists.
-- Token is server-side only; the rendered HTML/JS does not contain it.
-- Raw HTML in notes is rendered as inert escaped text; Markdown sanitized again.
-- Artifact proxy unit tests cover forced attachment for HTML/SVG/JS/XML, inline raster/text, ETag/304 and size parsing. No real artifacts exist, so the production artifact list correctly returns empty.
-
-## Screenshots
-
-Captured with Chromium 154 at 1440× and 390×, light and dark:
-
-`home`, `home-dark`, `journal`, `investigation`, `observations`, `laboratory`, `status`, `mobile`, `mobile-dark`, `mobile-journal`.
-
-Reviewed for hierarchy, whitespace, nav wrapping, readable measure, chart legibility, dark contrast, mobile reflow, stale/cached labels and empty states. Iterations fixed tagline truncation, a too-heavy figure shadow, note-title duplication, observation batch grouping, an overlapping chart label and the live-notice visibility bug.
+1. `gochu-publish` → local `gochu-ingest`:
+   - begin, snapshot, status, commit all `200`;
+   - generation `g-0000000001-132209a3d6d0e007` activated, sequence 1.
+2. Replica API on the receiver's `/data`:
+   - `/v1/health` `mode=replica`, `gochu.state=unknown`,
+     `last_reported_state=token_budget`, `sync.available=true`, `stale=false`;
+   - `/v1/sync` and `/v1/current` serve the real counts;
+   - `current.session.current == false`.
+3. Observatory:
+   - `/`, `/journal`, `/investigations`, the real investigation
+     `Q-34b113faab99b166`, `/observations`, `/laboratory`, `/archive`,
+     `/self-model`, `/status`, `/activity`, `/about`, `/atlas` all `200`;
+   - banner `Replicated` + `Recently synchronized`, “Last successful sync …
+     (2026-12-03 17:42 UTC)”, “Last known Gochu state: token budget reached”;
+   - no “Gochu is thinking / working” and `active:false` in `/api/live`;
+   - `/api/live` carries `replica:true` and the replication object.
+4. Newer snapshots: sequence 2 and 3 activated; `current.json` moved to
+   sequence 3; the previous generations are `superseded` and retained.
+5. Stale replay: posting the retained sequence-1 manifest returns
+   `409 stale_generation` with `current_sequence:3` and
+   `current_generation_id`. The active generation is untouched.
+6. Malformed manifest → `400 malformed_manifest`.
+7. Missing bearer token → `401 unauthorized`.
+8. API outage: with a warm cache the site shows `Cached view`, the last
+   successful sync, and no current-activity claim. Restarting the API returns
+   the site to `Replicated` without restarting the observatory.
+9. Receiver restart: state and `current.json` reload; sequence 3 remains active
+   and the stale replay still returns `409`.
 
 ## Container and CI
 
-- GitHub Actions run `47158308699` passed: format, vet, `go test -mod=vendor -race`, boundary check, and image build/push.
-- Image: `ghcr.io/erik-schuetze/gochujang-observatory:sha-578b384@sha256:c443611a6f335d2880ef34a121c6db9bf0c6fad229e6abacddc69d7a26df51e5`.
-- Anonymous GHCR pull was verified with a registry token (HTTP 200 for the manifest).
-- Vendored build and Dockerfile are committed.
+- Frontend: `ghcr.io/erik-schuetze/gochujang-observatory:0.2.0-ingest.1@sha256:408a735cb475b97d7cfa5b3661a618b4d96cb7bc419d235c96a221a664486450`
+- Receiver: `ghcr.io/erik-schuetze/gochu-ingest:0.2.0-ingest.1@sha256:2dfa3e7d18fc7c48ec29f48170aae882ec0a51ae002809ed0ed1d7d86b366a0b`
+- Both built for `linux/amd64` by `docker/build-push-action` from the tag
+  commit. The receiver image is distroless/static and nonroot.
 
 ## Deployment preparation
 
-- homecluster PR **#32** adds the namespace, cache PVC, ConfigMap, Deployment, Service, default-deny NetworkPolicy, Argo Application, Caddy vhost and `gochu` DNS record.
-- `kubectl apply --dry-run=server -f gochu-observatory/` passes; the Argo Application dry-run passes.
-- The `gochu-observatory` namespace and the manual API-token Secret were pre-created for validation. No observatory Deployment, Service or pod is running.
-- The PR is intentionally open for owner review; deployment, Caddy restart, DNS/TLS verification and the public offline-state check remain pending.
-- Live cluster data cannot be verified until the cluster→workstation network follow-up.
+- `../homecluster` branch `gochu-observatory` (PR #32) adds the namespace
+  resources: Longhorn RWX `gochu-research`, `gochu-ingest`, `gochu-api`,
+  updated observatory, ConfigMaps, Services, default-deny NetworkPolicies,
+  Caddy vhost and `gochu-ingest` DNS record.
+- `kubectl apply --dry-run=server -f gochu-observatory/` passes for every
+  resource, including PSA `restricted`.
+- `caddy validate --adapter caddyfile` inside a running Caddy pod accepts the
+  new Caddyfile, including `request_body max_size 1500MB` and the ingest
+  transport timeouts.
+- Secrets created manually in `gochu-observatory`:
+  `gochu-ingest-secrets`, `gochu-api-read-secrets`, and a copy of
+  `ghcr-secret`. Publisher credentials live at
+  `~/.config/gochu/publish.env` (mode 0600).
+- **Blocked:** the private `ghcr.io/erik-schuetze/gochu-api` image is not yet
+  published; `api.yaml` still contains `__API_IMAGE__`. The permanent
+  homecluster merge/deploy waits for that digest and explicit owner approval.
 
-## Known limitations
+## Follow-ups
 
-- No experiments/artifacts/predictions/theories/skills/self-model data exists; empty states are intentional.
-- Atlas and KaTeX are deferred.
-- No real artifact content was available for an end-to-end proxy test.
-- The cluster/workstation route is unresolved by decision; the application and NetworkPolicy are ready for it.
+- Replace `__API_IMAGE__` with the relayed digest, re-run the server dry-run,
+  merge PR #32, restart Caddy one replica at a time, refresh DDNS, then run the
+  in-cluster end-to-end checklist in `DEPLOYMENT.md`.
+- Merge `gochu-ingest-fix` to main so the source on main matches the deployed
+  image (the tag build contains the stale-ordering fix).
