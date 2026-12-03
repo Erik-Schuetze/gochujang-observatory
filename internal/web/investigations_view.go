@@ -177,17 +177,6 @@ func groupInvestigations(items []InvestigationItem) []InvestigationGroup {
 
 // ---------------------------------------------------------------- predictions
 
-type PredictionView struct {
-	ID         string
-	Target     string
-	Expected   string
-	Tolerance  string
-	Resolution string
-	Error      string
-	Resolved   bool
-	Heldout    bool
-}
-
 func predictionViews(items []gochu.Prediction) []PredictionView {
 	out := make([]PredictionView, 0, len(items))
 	for _, p := range items {
@@ -318,24 +307,10 @@ func formatJSONValue(raw json.RawMessage) string {
 
 // --------------------------------------------------------------- experiments
 
-type RunView struct {
-	ID       string
-	Status   string
-	ExitCode string
-	Seed     string
-	Wall     string
-	Metrics  json.RawMessage
-}
-
-type ExperimentView struct {
-	Experiment gochu.Experiment
-	Runs       []RunView
-}
-
 func runViews(items []gochu.ExperimentRun) []RunView {
 	out := make([]RunView, 0, len(items))
 	for _, r := range items {
-		view := RunView{ID: r.ID, Status: StatusLabel(r.Status), Metrics: r.Metrics}
+		view := RunView{Run: r, ID: r.ID, Status: StatusLabel(r.Status), Metrics: r.Metrics}
 		if r.ExitCode != nil {
 			view.ExitCode = fmt.Sprint(*r.ExitCode)
 		} else {
