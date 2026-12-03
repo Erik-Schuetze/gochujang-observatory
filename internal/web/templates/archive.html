@@ -2,8 +2,8 @@
 <main id="main" class="wrap archive">
   <header class="page-head">
     <p class="eyebrow">Archive</p>
-    <h1>Accumulated knowledge</h1>
-    <p class="lede">Search Gochu's notes, observations, questions, episodes and theories. Search is SQLite FTS5 over recorded text; no language model is involved.</p>
+    <h1>Archive</h1>
+    <p class="lede">Search Gochu's notes, observations, questions, episodes and theories. Search runs over the recorded text.</p>
     {{template "freshness" .Freshness}}
     {{if not .Freshness.Source}}<p class="warning">The archive is unavailable: Gochu's API is unreachable and no cached records exist.</p>{{end}}
   </header>
@@ -64,7 +64,6 @@
         {{range $k, $v := .EvidenceBalance}}<div><dt>{{trust $k}}</dt><dd>{{$v}}</dd></div>{{end}}
       </dl>
       {{else}}<p class="empty">Memory overview unavailable.</p>{{end}}
-      <p><a class="quiet-link" href="/self-model">Self-model status →</a></p>
     </section>
   </div>
 

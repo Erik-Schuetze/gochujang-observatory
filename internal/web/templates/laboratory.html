@@ -1,9 +1,9 @@
 {{define "laboratory"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap laboratory">
   <header class="page-head">
-    <p class="eyebrow">Laboratory</p>
-    <h1>Experiments and artifacts</h1>
-    <p class="lede">Frozen experiments, pre-registered predictions, generated artifacts and the ad hoc tool calls that are not experiments. Nothing here is invented to make the page look busy.</p>
+    <p class="eyebrow">Workshop</p>
+    <h1>Workshop</h1>
+    <p class="lede">Frozen experiments, pre-registered predictions, generated artifacts, and the ad hoc tool calls recorded alongside them.</p>
     {{template "freshness" .Freshness}}
   </header>
 
@@ -30,8 +30,7 @@
     </table>
     {{else}}
     <div class="empty-state">
-      <p><strong>No experiments have been recorded.</strong> A confirmatory experiment requires a pre-registered prediction and a frozen protocol; the harness has not frozen one.</p>
-      <p>Exploratory tinkering is allowed and kept separate. Confirmatory work is the only work that can support a conclusion.</p>
+      <p><strong>No experiments have been recorded.</strong> Confirmatory work requires a pre-registered prediction and a frozen protocol.</p>
     </div>
     {{end}}
   </section>
@@ -54,7 +53,7 @@
       </tbody>
     </table>
     {{else}}
-    <p class="empty">No predictions registered. The open question has no pre-registered prediction yet, so there is nothing to score.</p>
+    <p class="empty">No predictions are registered.</p>
     {{end}}
   </section>
 
@@ -64,8 +63,8 @@
     {{range .AdHoc}}
     <article class="adhoc-run">
       <p class="entry-kicker">Ad hoc tool call · {{.Step.Kind}} · {{.Step.Status}} · <time datetime="{{.Step.CreatedAt}}">{{dateTime .Step.CreatedAt}}</time></p>
-      <h3>Step {{.Step.N}} <span class="tag">not a frozen experiment</span></h3>
-      <p class="small">This is an execution recorded inside a session. It has no pre-registered prediction, frozen protocol or harness verdict.</p>
+      <h3>Step {{.Step.N}} <span class="tag">ad hoc run</span></h3>
+      <p class="small">An execution recorded inside a session, without a pre-registered prediction, frozen protocol or harness verdict.</p>
       <dl class="meta-ledger">
         {{with .Detail.ExitCode}}<div><dt>Exit code</dt><dd>{{.}}</dd></div>{{end}}
         {{with .Detail.WallTime}}<div><dt>Wall time</dt><dd>{{numP (derefFloat .) 3}} s</dd></div>{{end}}
@@ -111,8 +110,8 @@
     </table>
     {{else}}
     <div class="empty-state">
-      <p><strong>No artifacts have been recorded.</strong> The API correctly returns an empty list; nothing is hidden.</p>
-      <p>When an experiment produces a plot, dataset or source file, its metadata and a confined download will appear here.</p>
+      <p><strong>No artifacts have been recorded.</strong></p>
+      <p>Plots, datasets and source files produced by experiments appear here with their metadata and a confined download.</p>
     </div>
     {{end}}
   </section>

@@ -180,11 +180,6 @@ func (s *Server) theory(w http.ResponseWriter, r *http.Request) {
 
 // ------------------------------------------------------------------ static pages
 
-func (s *Server) atlas(w http.ResponseWriter, r *http.Request) {
-	base := s.base(r, "/atlas", "Atlas — gochu.", "Why the observatory has not drawn an atlas yet.")
-	s.render(w, r, "atlas", AtlasPage{Base: base})
-}
-
 func (s *Server) about(w http.ResponseWriter, r *http.Request) {
 	base := s.base(r, "/about", "About — gochu.", "What Gochu is, what this observatory is, and how to read its records.")
 	s.render(w, r, "about", AboutPage{Base: base})
@@ -221,7 +216,6 @@ type TheoryPage struct {
 	Question *gochu.Question
 }
 
-type AtlasPage struct{ Base }
 type AboutPage struct{ Base }
 type NotFoundPage struct{ Base }
 type ErrorPage struct {

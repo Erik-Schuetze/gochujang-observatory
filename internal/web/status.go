@@ -27,7 +27,7 @@ func (s *Server) selfModel(w http.ResponseWriter, r *http.Request) {
 	if v, _, err := s.loadMetrics(ctx); err == nil {
 		metrics = &v
 	}
-	base := s.base(r, "/self-model", "Self-model — gochu.", "Gochu's measured capabilities and limitations, distinguished from self-report.")
+	base := s.base(r, "/self-model", "Self-model — gochu.", "Gochu's harness-owned measurements of capability and limitations.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "selfmodel", SelfModelPage{Base: base, Self: self, Metrics: metrics})
 }
