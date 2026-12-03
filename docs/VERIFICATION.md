@@ -86,29 +86,54 @@ Real snapshot: 3 sessions, 77 steps, 39 observations, 1 question, 3 episodes,
 - Both built for `linux/amd64` by `docker/build-push-action` from the tag
   commit. The receiver image is distroless/static and nonroot.
 
-## Deployment preparation
+## Cluster deployment (2026-12-03)
 
-- `../homecluster` branch `gochu-observatory` (PR #32) adds the namespace
-  resources: Longhorn RWX `gochu-research`, `gochu-ingest`, `gochu-api`,
-  updated observatory, ConfigMaps, Services, default-deny NetworkPolicies,
-  Caddy vhost and `gochu-ingest` DNS record.
-- `kubectl apply --dry-run=server -f gochu-observatory/` passes for every
-  resource, including PSA `restricted`.
-- `caddy validate --adapter caddyfile` inside a running Caddy pod accepts the
-  new Caddyfile, including `request_body max_size 1500MB` and the ingest
-  transport timeouts.
-- Secrets created manually in `gochu-observatory`:
-  `gochu-ingest-secrets`, `gochu-api-read-secrets`, and a copy of
-  `ghcr-secret`. Publisher credentials live at
-  `~/.config/gochu/publish.env` (mode 0600).
-- **Blocked:** the private `ghcr.io/erik-schuetze/gochu-api` image is not yet
-  published; `api.yaml` still contains `__API_IMAGE__`. The permanent
-  homecluster merge/deploy waits for that digest and explicit owner approval.
+- `../homecluster` PR #32 merged as `5eb37f3`; follow-up PR #33 (Caddy upstream
+  port `80`) merged. Argo Application `gochu-observatory` is `Synced/Healthy`.
+- Running images (verified via `imageID`):
+  - observatory `ghcr.io/erik-schuetze/gochujang-observatory:0.2.0-ingest.1@sha256:408a735c…`
+  - ingest `ghcr.io/erik-schuetze/gochu-ingest:0.2.0-ingest.1@sha256:2dfa3e7d…`
+  - API `ghcr.io/erik-schuetze/gochu-api:sha-17cfbda93238@sha256:c4ef34e21b9ba0af5b79e99ca328e9bd4202eba691da07caaaab80c59b628122`
+- `gochu-research` is a Longhorn RWX PVC (Bound) with the share-manager pod
+  running; `gochu-ingest`, `gochu-api` and `gochu-observatory` are all 1/1.
+- Secrets: `gochu-ingest-secrets`, `gochu-api-read-secrets`, and a copy of
+  `ghcr-secret`. Publisher credentials: `~/.config/gochu/publish.env` (0600).
+- Caddy was rolling-restarted twice, one replica at a time (ConfigMap is
+  `subPath`); both replicas load `gochu.…:80` and `gochu-ingest.…:8092`, and
+  `caddy validate` passes. Existing sites remain 200 (`werwoelfe` 302 as
+  designed).
+- DDNS created both `gochu` and `gochu-ingest` A records. Both hosts present a
+  production Let's Encrypt certificate (issuer `YE2`); an explicit-SNI request
+  to `192.168.10.90:443` for `gochu-ingest` returns 200 with TLS verification.
+- Real publication through the public endpoint: active generation
+  `g-0000000007-cd39eb8cc887c6b1`, sequence 7; `g6`, `g5` and `g4` are
+  superseded and retained. `current.json` contains `generation_id`,
+  `received_at`, `activated_at` and the generation/snapshot/status paths.
+- Site: `https://gochu.erik-schuetze.dev/` 200 and `Replicated`, last successful
+  sync shown, last known Gochu state “token budget reached”, `active:false`.
+- Rejection matrix against the live endpoint: duplicate active → 200
+  `duplicate:true`; retained stale g4 → 409 `stale_generation` with
+  `current_sequence:5`; malformed → 400; missing/wrong token → 401.
+- Restarts: API, ingest and observatory Deployments were each restarted; g7
+  remained active and the site recovered. Full pod replacement also preserved
+  the active generation (durable volume).
+- NetworkPolicy: a pod in `default` cannot reach the observatory, API or
+  ingest Services. PSA `restricted` rejects a privileged pod.
+
+### Known issue (portable API)
+
+The replica API caches its pinned generation on the HTTP handler instance, and
+because it uses HTTP/1.1 keep-alive that instance spans several requests. A
+reused connection therefore keeps serving the previously pinned generation
+until it closes (server idle timeout 30s). Observed: a new connection saw a new
+generation within 2s, while the observatory's reused connection lagged ~30–40s.
+Fix belongs in `../gochujang/src/gochu/api/server.py`: reset `_replica_pin` and
+`_replica_error` at the start of each request (keeping one pin per request).
+Until then, newly activated snapshots can take up to ~30s to appear.
 
 ## Follow-ups
 
-- Replace `__API_IMAGE__` with the relayed digest, re-run the server dry-run,
-  merge PR #32, restart Caddy one replica at a time, refresh DDNS, then run the
-  in-cluster end-to-end checklist in `DEPLOYMENT.md`.
-- Merge `gochu-ingest-fix` to main so the source on main matches the deployed
-  image (the tag build contains the stale-ordering fix).
+- Fix the API keep-alive pin bug above, rebuild the API image, and pin the new
+  digest.
+- Optionally add a client-side `DisableKeepAlives` mitigation in the
+  observatory if the API fix is delayed.
