@@ -55,7 +55,8 @@ jobs:
             type=sha,prefix=sha-
             type=semver,pattern={{version}}
             type=ref,event=branch
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64
@@ -68,4 +69,4 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Image digest
-        run: echo "ghcr.io/erik-schuetze/gochujang-observatory@${{ steps.meta.outputs.digest }}"
+        run: echo "ghcr.io/erik-schuetze/gochujang-observatory@${{ steps.build.outputs.digest }}"
