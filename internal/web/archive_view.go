@@ -230,7 +230,7 @@ type ArchiveStat struct {
 func archiveStats(sessions []gochu.Session, observations []gochu.Observation, notes []gochu.Note, retrieval []gochu.RetrievalEntry) []ArchiveStat {
 	return []ArchiveStat{
 		{Label: "Sessions", Count: len(sessions), Href: "/journal?type=session"},
-		{Label: "Observations", Count: len(observations), Href: "/observations"},
+		{Label: "Observations", Count: len(observations), Href: "#archive-observations"},
 		{Label: "Notes", Count: len(notes), Href: "/journal?type=note"},
 		{Label: "Retrieval entries", Count: len(retrieval), Href: "/archive"},
 	}
