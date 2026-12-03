@@ -12,9 +12,27 @@
 
   <div class="status-grid">
     <section class="section status-block">
+      <div class="section-head"><h2>Replication</h2></div>
+      {{with .Sync}}
+      <dl class="ledger">
+        <div><dt>Mode</dt><dd>{{.Mode}}</dd></div>
+        <div><dt>Available</dt><dd>{{if .Available}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Stale</dt><dd>{{if .Stale}}yes — no recent publication{{else}}no{{end}}</dd></div>
+        <div><dt>Last successful sync</dt><dd>{{dateTime .ReceivedAt}}{{with .ReceivedAt}} · {{relative .}}{{end}}</dd></div>
+        <div><dt>Snapshot created</dt><dd>{{dateTime .SnapshotCreatedAt}}</dd></div>
+        <div><dt>Generation</dt><dd class="mono">{{default .GenerationID "none"}}</dd></div>
+        <div><dt>Sequence</dt><dd>{{.Sequence}}</dd></div>
+        <div><dt>Artifacts</dt><dd>{{.ArtifactCount}}</dd></div>
+      </dl>
+      <p class="small">These values describe the last validated snapshot the cluster received. They do not report whether Gochu is running now.</p>
+      {{else}}<p class="small">No replication metadata is present. The API is reporting live mode.</p>{{end}}
+    </section>
+
+    <section class="section status-block">
       <div class="section-head"><h2>Gochu API</h2></div>
       <dl class="ledger">
         <div><dt>Health</dt><dd>{{default .Health.Status "unknown"}}</dd></div>
+        <div><dt>Mode</dt><dd>{{default .Health.Mode "live"}}{{with .Health.Reachability}} · reachability {{.}}{{end}}</dd></div>
         <div><dt>Bind</dt><dd class="mono">{{.Health.API.Bind.Host}}:{{.Health.API.Bind.Port}}{{if .Health.API.Bind.Loopback}} (loopback){{end}}</dd></div>
         <div><dt>Authentication required</dt><dd>{{if .Health.API.AuthRequired}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Read-only</dt><dd>{{if .Health.API.ReadOnly}}yes{{else}}no{{end}}</dd></div>
@@ -33,8 +51,9 @@
     <section class="section status-block">
       <div class="section-head"><h2>Harness</h2></div>
       <dl class="ledger">
-        <div><dt>State</dt><dd>{{status .Health.Gochu.State}}</dd></div>
-        {{with .Health.Gochu.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{status .Status}}</dd></div>{{end}}
+        <div><dt>State</dt><dd>{{status .Health.Gochu.State}}{{with .Health.Gochu.LastReportedState}} · last reported {{status .}}{{end}}</dd></div>
+        {{with .Health.Gochu.LastReportedAt}}<div><dt>Last reported at</dt><dd>{{dateTime .}} · {{relative .}}</dd></div>{{end}}
+        {{with .Health.Gochu.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{if $.Sync}}last reported {{end}}{{status .Status}}</dd></div>{{end}}
         <div><dt>Pause requested</dt><dd>{{if .Health.Gochu.PauseRequested}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Stop requested</dt><dd>{{if .Health.Gochu.StopRequested}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Status export</dt><dd>{{if .Health.Gochu.StatusExport.Available}}{{.Health.Gochu.StatusExport.Source}}{{else}}unavailable{{end}}</dd></div>

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
@@ -20,7 +21,37 @@ var (
 	specItem    = cache.Spec{TTL: 60 * time.Second, MaxStale: 24 * time.Hour}
 	specLong    = cache.Spec{TTL: 5 * time.Minute, MaxStale: 24 * time.Hour}
 	specNoCache = cache.Spec{TTL: 0, MaxStale: time.Nanosecond}
+	specSync    = cache.Spec{TTL: 15 * time.Second, MaxStale: 24 * time.Hour}
 )
+
+// loadSync fetches the additive replication metadata. A live-mode API that does
+// not serve /v1/sync (404/405) is not an error; it simply yields nil.
+func (s *Server) loadSync(ctx context.Context) (*gochu.Sync, cache.Meta, error) {
+	v, meta, err := cache.Fetch(ctx, s.store, "sync", specSync, func(ctx context.Context) (gochu.Sync, string, error) {
+		sync, err := s.client.Sync(ctx)
+		if err != nil {
+			var apiErr *gochu.APIError
+			if errors.As(err, &apiErr) && (apiErr.Status == 404 || apiErr.Status == 405) {
+				return gochu.Sync{}, "", nil
+			}
+			return gochu.Sync{}, "", err
+		}
+		return sync, "", nil
+	})
+	if err != nil {
+		return nil, meta, err
+	}
+	if !strings.EqualFold(v.Mode, "replica") {
+		return nil, meta, nil
+	}
+	return &v, meta, nil
+}
+
+// freshness combines fetch freshness with replica metadata when available.
+func (s *Server) freshness(ctx context.Context, meta cache.Meta) FreshnessView {
+	sync, _, _ := s.loadSync(ctx)
+	return FreshnessWith(meta, sync)
+}
 
 func listKey(resource string, q url.Values) string {
 	if len(q) == 0 {

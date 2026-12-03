@@ -45,11 +45,32 @@ type Health struct {
 	GeneratedAt   string        `json:"generated_at"`
 	Status        string        `json:"status"`
 	UptimeSeconds float64       `json:"uptime_seconds"`
+	Mode          string        `json:"mode"`
+	Reachability  string        `json:"reachability"`
+	Sync          *Sync         `json:"sync"`
 	API           HealthAPI     `json:"api"`
 	Database      DatabaseInfo  `json:"database"`
 	Gochu         HealthGochu   `json:"gochu"`
 	Checks        []HealthCheck `json:"checks"`
 	Warnings      []string      `json:"warnings"`
+}
+
+// Sync is the additive replication metadata served by the API in replica mode.
+// Consumers must tolerate its absence in live mode.
+type Sync struct {
+	Object            string  `json:"object"`
+	Mode              string  `json:"mode"`
+	Available         bool    `json:"available"`
+	SourceID          string  `json:"source_id"`
+	GenerationID      string  `json:"generation_id"`
+	Sequence          int64   `json:"sequence"`
+	SchemaVersion     int     `json:"schema_version"`
+	SnapshotCreatedAt string  `json:"snapshot_created_at"`
+	ReceivedAt        string  `json:"received_at"`
+	AgeSeconds        float64 `json:"age_seconds"`
+	Stale             bool    `json:"stale"`
+	StaleAfterSeconds int64   `json:"stale_after_seconds"`
+	ArtifactCount     int     `json:"artifact_count"`
 }
 
 type HealthAPI struct {
@@ -68,12 +89,15 @@ type Bind struct {
 }
 
 type HealthGochu struct {
-	State          string       `json:"state"`
-	Session        *Session     `json:"session"`
-	PauseRequested bool         `json:"pause_requested"`
-	StopRequested  bool         `json:"stop_requested"`
-	StatusExport   StatusExport `json:"status_export"`
-	LastStep       *Step        `json:"last_step"`
+	State             string       `json:"state"`
+	Reachability      string       `json:"reachability"`
+	LastReportedState string       `json:"last_reported_state"`
+	LastReportedAt    string       `json:"last_reported_at"`
+	Session           *Session     `json:"session"`
+	PauseRequested    bool         `json:"pause_requested"`
+	StopRequested     bool         `json:"stop_requested"`
+	StatusExport      StatusExport `json:"status_export"`
+	LastStep          *Step        `json:"last_step"`
 }
 
 type HealthCheck struct {
@@ -119,6 +143,7 @@ type StatusEnvelope struct {
 	AgeSeconds        *float64        `json:"age_seconds"`
 	Stale             *bool           `json:"stale"`
 	StaleAfterSeconds *float64        `json:"stale_after_seconds"`
+	Sync              *Sync           `json:"sync"`
 	Status            json.RawMessage `json:"status"`
 	Derived           json.RawMessage `json:"derived"`
 	Operational       json.RawMessage `json:"operational"`
@@ -184,6 +209,8 @@ type Current struct {
 	Object                string          `json:"object"`
 	APIVersion            string          `json:"api_version"`
 	GeneratedAt           string          `json:"generated_at"`
+	Mode                  string          `json:"mode"`
+	Sync                  *Sync           `json:"sync"`
 	StatusExport          StatusExport    `json:"status_export"`
 	Status                json.RawMessage `json:"status"`
 	Session               *Session        `json:"session"`
@@ -218,6 +245,7 @@ type Session struct {
 	Budget          json.RawMessage `json:"budget"`
 	Summary         *string         `json:"summary"`
 	LastStep        int             `json:"last_step"`
+	Current         *bool           `json:"current"`
 	DurationSeconds *float64        `json:"duration_seconds"`
 }
 

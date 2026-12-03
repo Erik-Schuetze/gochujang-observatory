@@ -61,6 +61,82 @@ func TestBuildOpsStates(t *testing.T) {
 	}
 }
 
+func TestReplicaFreshness(t *testing.T) {
+	now := time.Now().UTC()
+	sync := &gochu.Sync{
+		Mode: "replica", Available: true, GenerationID: "g-0000000042-3f9a1c0b77de54aa",
+		Sequence: 42, SnapshotCreatedAt: now.Add(-2 * time.Minute).Format(time.RFC3339),
+		ReceivedAt: now.Add(-1 * time.Minute).Format(time.RFC3339), AgeSeconds: 60,
+	}
+	f := FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, sync)
+	if !f.IsReplica || f.Label != "Replicated" || !strings.Contains(f.Detail, "Last successful sync") {
+		t.Fatalf("replica freshness=%+v", f)
+	}
+	if f.Class != "replica" {
+		t.Fatalf("class=%q", f.Class)
+	}
+
+	stale := *sync
+	stale.Stale = true
+	f = FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, &stale)
+	if f.Label != "Replication stale" || f.Class != "replica-stale" {
+		t.Fatalf("stale freshness=%+v", f)
+	}
+
+	unavailable := *sync
+	unavailable.Available = false
+	f = FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, &unavailable)
+	if f.Label != "No replication" {
+		t.Fatalf("unavailable freshness=%+v", f)
+	}
+
+	// No sync metadata means live mode is untouched.
+	if f := FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, nil); f.IsReplica {
+		t.Fatal("live mode incorrectly marked replica")
+	}
+}
+
+func TestReplicaOpsNeverActive(t *testing.T) {
+	now := time.Now().UTC()
+	sync := &gochu.Sync{
+		Mode: "replica", Available: true, Sequence: 42,
+		ReceivedAt: now.Add(-30 * time.Second).Format(time.RFC3339), AgeSeconds: 30,
+	}
+	// A stale "running" session in the replicated data must never be rendered as
+	// currently running.
+	current := &gochu.Current{
+		Mode: "replica", Sync: sync,
+		Session:      &gochu.Session{ID: "S-8d98db3edf1ba5ba", Status: "running"},
+		StatusExport: gochu.StatusExport{GeneratedAt: now.Add(-10 * time.Minute).Format(time.RFC3339), Stale: true},
+	}
+	health := &gochu.Health{Mode: "replica", Sync: sync, Gochu: gochu.HealthGochu{
+		State: "unknown", Reachability: "unknown",
+		LastReportedState: "running", LastReportedAt: now.Add(-10 * time.Minute).Format(time.RFC3339),
+		Session: current.Session,
+	}}
+	fresh := FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, sync)
+	ops := BuildOps(health, current, fresh)
+	if ops.Active || ops.Code != "replicated" {
+		t.Fatalf("replica ops should never be active: %+v", ops)
+	}
+	if !strings.Contains(ops.Detail, "Last known Gochu state: running") {
+		t.Fatalf("detail=%q", ops.Detail)
+	}
+
+	stale := *sync
+	stale.Stale = true
+	fresh = FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, &stale)
+	ops = BuildOps(health, current, fresh)
+	if ops.Code != "replication-stale" || ops.Active || strings.Contains(ops.Detail, "is running now") {
+		t.Fatalf("stale replica ops=%+v", ops)
+	}
+
+	ops = BuildOps(health, current, FreshnessWith(cache.Meta{Source: "cached", FetchedAt: now}, sync))
+	if ops.Active || !strings.Contains(ops.Detail, "in-cluster API is unreachable") {
+		t.Fatalf("cached replica ops=%+v", ops)
+	}
+}
+
 func TestProbePoints(t *testing.T) {
 	mk := func(id, sid string, x, y, y1, y2 float64) gochu.Observation {
 		p, _ := json.Marshal(map[string]float64{"x": x, "y": y})
