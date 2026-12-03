@@ -1,44 +1,61 @@
 {{define "observation"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap record-page">
   <header class="page-head">
-    <p class="eyebrow">Field note · {{world .Observation.World}} · {{trust .Observation.Trust}}</p>
-    <h1>Observation {{shortID .Observation.ID}}</h1>
-    <p class="lede mono-content">{{.Observation.Content}}</p>
+    <p class="eyebrow">Field note · {{.View.WorldName}} · {{trust .View.Obs.Trust}}</p>
+    <h1>{{.View.Headline}}</h1>
+    {{with .View.Obs.Action}}<p class="lede">Action: {{.}}</p>{{end}}
     {{template "freshness" .Freshness}}
   </header>
 
   <div class="record-grid">
-    <section class="section">
-      <div class="section-head"><h2>Recorded values</h2><span class="tag">{{.Observation.Action}}</span></div>
-      <div class="obs-tables">
-        <div>
-          <p class="eyebrow">Parameters</p>
-          {{with .Params}}{{template "jsonpairs" .}}{{else}}<p class="muted">none</p>{{end}}
+    <div>
+      <section class="section">
+        <div class="section-head"><h2>Recorded observation</h2><span class="tag">{{default .View.Obs.Action "record"}}</span></div>
+        <pre class="field-note-content field-note-content-full">{{.View.Obs.Content}}</pre>
+      </section>
+
+      {{if .View.Provenance}}
+      <section class="section">
+        <div class="section-head"><h2>Source</h2></div>
+        <dl class="meta-ledger provenance">
+          {{range .View.Provenance}}<div><dt>{{.Label}}</dt><dd>{{if .Href}}<a href="{{.Href}}" rel="noreferrer">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd></div>{{end}}
+        </dl>
+      </section>
+      {{end}}
+
+      <section class="section">
+        <div class="section-head"><h2>Measured values</h2></div>
+        <div class="obs-tables">
+          <div>
+            <p class="eyebrow">Parameters</p>
+            {{with .Params}}{{template "jsonpairs" .}}{{else}}<p class="quiet-empty">None recorded.</p>{{end}}
+          </div>
+          <div>
+            <p class="eyebrow">Features</p>
+            {{with .Features}}{{template "jsonpairs" .}}{{else}}<p class="quiet-empty">None recorded.</p>{{end}}
+          </div>
         </div>
-        <div>
-          <p class="eyebrow">Features</p>
-          {{with .Features}}{{template "jsonpairs" .}}{{else}}<p class="muted">none</p>{{end}}
-        </div>
-      </div>
-      <p class="reading-note">These are the harness-recorded values used for prediction scoring. The synthetic world is a calibration instrument.</p>
-    </section>
+      </section>
+    </div>
 
     <aside class="record-rail">
-      <p class="eyebrow">Provenance</p>
+      <p class="eyebrow">Observation ledger</p>
       <dl class="ledger">
-        {{with .Observation.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
-        <div><dt>Recorded</dt><dd><time datetime="{{.Observation.CreatedAt}}">{{dateTime .Observation.CreatedAt}}</time></dd></div>
-        <div><dt>World</dt><dd>{{world .Observation.World}}</dd></div>
-        <div><dt>Trust</dt><dd>{{trust .Observation.Trust}}</dd></div>
-        {{with .Observation.Source}}<div><dt>Source</dt><dd>{{.}}</dd></div>{{end}}
-        {{with .Observation.NoiseEstimate}}<div><dt>Noise estimate</dt><dd>{{num (derefFloat .)}}</dd></div>{{end}}
-        <div><dt>Held out</dt><dd>{{if .Observation.IsHeldout}}yes{{else}}no{{end}}</dd></div>
+        {{with .View.Obs.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        <div><dt>World</dt><dd>{{.View.WorldName}}</dd></div>
+        <div><dt>Trust</dt><dd>{{trust .View.Obs.Trust}}</dd></div>
+        <div><dt>Recorded</dt><dd><time datetime="{{.View.Obs.CreatedAt}}">{{dateTime .View.Obs.CreatedAt}}</time></dd></div>
+        {{with .View.Obs.NoiseEstimate}}<div><dt>Noise estimate</dt><dd>{{num (derefFloat .)}}</dd></div>{{end}}
+        <div><dt>Held out</dt><dd>{{if .View.Obs.IsHeldout}}yes{{else}}no{{end}}</dd></div>
       </dl>
-      {{with .Observation.ContentHash}}
-      <p class="eyebrow">Content hash</p>
-      <p class="mono hash">{{.}}</p>
-      {{end}}
-      <p><a class="quiet-link" href="/observations?world={{queryEscape .Observation.World}}&action={{queryEscape .Observation.Action}}{{with .Observation.SessionID}}&session_id={{queryEscape (deref .)}}{{end}}">Same world and action →</a></p>
+      <details class="technical-details">
+        <summary>Technical</summary>
+        <dl class="meta-ledger">
+          <div><dt>Observation ID</dt><dd class="mono">{{.View.Obs.ID}}</dd></div>
+          {{with .View.Obs.ContentHash}}<div><dt>Content hash</dt><dd class="mono hash">{{.}}</dd></div>{{end}}
+        </dl>
+      </details>
+      <p><a class="quiet-link" href="/observations?world={{queryEscape .View.Obs.World}}&action={{queryEscape .View.Obs.Action}}{{with .View.Obs.SessionID}}&session_id={{queryEscape (deref .)}}{{end}}">Same world and action →</a></p>
     </aside>
   </div>
 </main>
