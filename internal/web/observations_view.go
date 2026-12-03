@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
@@ -19,12 +20,39 @@ type ProvenanceItem struct {
 	Href  string
 }
 
+// SourceView is one structured search result attached to an observation. The
+// href is empty unless the recorded URL is a safe http(s) URL.
+type SourceView struct {
+	Rank        string
+	HasRank     bool
+	URL         string
+	Href        string
+	Title       string
+	Snippet     string
+	Engine      string
+	RetrievedAt string
+}
+
 type ObservationView struct {
 	Obs            gochu.Observation
 	Headline       string
 	WorldName      string
 	HasMoreContent bool
 	Provenance     []ProvenanceItem
+
+	// Schema v2 retrieval provenance, shaped for the permanent record.
+	RequestedURL  string
+	RequestedHref string
+	FinalURL      string
+	FinalHref     string
+	Domain        string
+	RetrievedAt   string
+	HTTPStatus    string
+	ContentType   string
+	Sources       []SourceView
+
+	// Mock marks observations reached through the archival mock scope.
+	Mock bool
 }
 
 // worldDisplay names the worlds this page can encounter, including the
@@ -53,13 +81,74 @@ type FilterOption struct {
 func newObservationView(o gochu.Observation) ObservationView {
 	headline := observationHeadline(o.Content)
 	more := strings.TrimSpace(o.Content) != "" && len(strings.TrimSpace(o.Content)) > len(headline)+16
-	return ObservationView{
+	v := ObservationView{
 		Obs:            o,
 		Headline:       headline,
 		WorldName:      worldDisplay(o.World),
 		HasMoreContent: more,
 		Provenance:     observationProvenance(o),
 	}
+	v.RequestedURL = safeURLValue(o.RequestedURL)
+	v.RequestedHref = safeHTTPURL(v.RequestedURL)
+	v.FinalURL = safeURLValue(o.FinalURL)
+	v.FinalHref = safeHTTPURL(v.FinalURL)
+	v.Domain = observationDomain(o)
+	v.RetrievedAt = strings.TrimSpace(deref(o.RetrievedAt))
+	v.ContentType = strings.TrimSpace(deref(o.ContentType))
+	if o.HTTPStatus != nil {
+		v.HTTPStatus = "HTTP " + strconv.Itoa(*o.HTTPStatus)
+	}
+	if len(o.Sources) > 0 {
+		v.Sources = make([]SourceView, 0, len(o.Sources))
+		for _, s := range o.Sources {
+			sv := SourceView{
+				URL:         strings.TrimSpace(deref(s.URL)),
+				Title:       strings.TrimSpace(deref(s.Title)),
+				Snippet:     strings.TrimSpace(deref(s.Snippet)),
+				Engine:      strings.TrimSpace(deref(s.Engine)),
+				RetrievedAt: strings.TrimSpace(deref(s.RetrievedAt)),
+			}
+			sv.Href = safeHTTPURL(sv.URL)
+			if s.Rank != nil {
+				sv.Rank = strconv.Itoa(*s.Rank)
+				sv.HasRank = true
+			}
+			v.Sources = append(v.Sources, sv)
+		}
+	}
+	return v
+}
+
+func safeURLValue(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return strings.TrimSpace(*v)
+}
+
+// observationDomain prefers the retrieval metadata and falls back to the
+// legacy source string for older observation rows.
+func observationDomain(o gochu.Observation) string {
+	for _, candidate := range []*string{o.FinalURL, o.RequestedURL, o.Source} {
+		if candidate != nil {
+			if host := hostOf(*candidate); host != "" {
+				return host
+			}
+		}
+	}
+	var params map[string]any
+	if len(o.Params) > 0 {
+		_ = json.Unmarshal(o.Params, &params)
+		if v, ok := stringValue(params["domain"]); ok {
+			return v
+		}
+		if v, ok := stringValue(params["final_url"]); ok {
+			if host := hostOf(v); host != "" {
+				return host
+			}
+		}
+	}
+	return ""
 }
 
 // observationHeadline extracts a readable first line without rewriting the
@@ -105,54 +194,73 @@ func stripNoiseAnnotation(line string) string {
 	return line
 }
 
-// observationProvenance collects source, domain and final-URL facts that the
-// record already carries. Links are emitted only for http(s) URLs.
+// observationProvenance collects source, domain and retrieval facts that the
+// record carries. New schema fields win; the parameters used by older rows are
+// the fallback. Links are emitted only for http(s) URLs.
 func observationProvenance(o gochu.Observation) []ProvenanceItem {
-	items := make([]ProvenanceItem, 0, 4)
+	items := make([]ProvenanceItem, 0, 6)
 	seen := map[string]bool{}
 	add := func(label, value, href string) {
 		value = strings.TrimSpace(value)
 		if value == "" {
 			return
 		}
-		if seen[value] {
+		key := label + "\x00" + value
+		if seen[key] {
 			return
 		}
-		seen[value] = true
+		seen[key] = true
 		items = append(items, ProvenanceItem{Label: label, Value: value, Href: safeHTTPURL(href)})
-	}
-
-	if o.Source != nil {
-		source := strings.TrimSpace(*o.Source)
-		label := "Source"
-		if isHTTPURL(source) {
-			add(label, source, source)
-			add("Domain", hostOf(source), "")
-		} else if source != "" {
-			add(label, source, "")
-		}
 	}
 
 	params := map[string]any{}
 	if len(o.Params) > 0 {
 		_ = json.Unmarshal(o.Params, &params)
 	}
+
+	requested := safeURLValue(o.RequestedURL)
+	if requested == "" {
+		if v, ok := stringValue(params["requested_url"]); ok {
+			requested = v
+		}
+	}
+	final := safeURLValue(o.FinalURL)
+	if final == "" {
+		for _, key := range []string{"final_url", "url"} {
+			if v, ok := stringValue(params[key]); ok {
+				final = v
+				break
+			}
+		}
+	}
+
+	if o.Source != nil {
+		source := strings.TrimSpace(*o.Source)
+		if isHTTPURL(source) {
+			// Legacy rows record the fetched URL in source. Distinguish it from
+			// the requested/final pair the retrieval layer added later.
+			if requested == "" && final == "" {
+				add("Source URL", source, source)
+			}
+		} else if source != "" {
+			add("Source", source, "")
+		}
+	}
+	add("Requested URL", requested, requested)
+	add("Final URL", final, final)
+	add("Domain", observationDomain(o), "")
 	if v, ok := stringValue(params["source"]); ok {
 		add("Source name", v, "")
 	}
-	if v, ok := stringValue(params["domain"]); ok {
-		add("Domain", v, "")
-	}
-	finalURL := ""
-	for _, key := range []string{"final_url", "url"} {
-		if v, ok := stringValue(params[key]); ok && isHTTPURL(v) {
-			finalURL = v
-			break
+	retrieved := strings.TrimSpace(deref(o.RetrievedAt))
+	if retrieved == "" {
+		if v, ok := stringValue(params["retrieved"]); ok {
+			retrieved = v
 		}
 	}
-	if finalURL != "" {
-		add("Final URL", finalURL, finalURL)
-		add("Domain", hostOf(finalURL), "")
+	add("Retrieved", retrieved, "")
+	if o.ContentType != nil {
+		add("Content type", strings.TrimSpace(*o.ContentType), "")
 	}
 	return items
 }
@@ -171,7 +279,7 @@ func isHTTPURL(s string) bool {
 	if err != nil {
 		return false
 	}
-	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+	return (strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")) && u.Host != ""
 }
 
 func safeHTTPURL(s string) string {
@@ -186,7 +294,7 @@ func hostOf(s string) string {
 	if err != nil {
 		return ""
 	}
-	return u.Hostname()
+	return strings.ToLower(u.Hostname())
 }
 
 // observationFacets builds world and trust counts for the field-notes index.

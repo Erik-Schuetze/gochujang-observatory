@@ -34,12 +34,13 @@
     <div class="section-head"><h2>Frozen experiments</h2><span class="count">{{len .Experiments}}</span></div>
     {{if .Experiments}}
     <table class="data-table lab-table-stack">
-      <thead><tr><th>Experiment</th><th>Mode</th><th>Status</th><th>Conclusion</th><th>Recorded</th></tr></thead>
+      <thead><tr><th>Experiment</th><th>Mode</th><th>Basis</th><th>Status</th><th>Conclusion</th><th>Recorded</th></tr></thead>
       <tbody>
         {{range .Experiments}}
         <tr>
           <td data-label="Experiment"><a href="/laboratory/experiments/{{.Experiment.ID}}">{{.Experiment.Title}}</a></td>
           <td data-label="Mode">{{kindLabel .Experiment.Mode}}</td>
+          <td data-label="Basis">{{if .Preregistered}}preregistered{{else}}exploratory{{end}}</td>
           <td data-label="Status">{{status .Experiment.Status}}</td>
           <td data-label="Conclusion">{{if .HasConclusion}}{{truncate .Conclusion 160}}{{else}}—{{end}}</td>
           <td data-label="Recorded"><time datetime="{{.Experiment.CreatedAt}}">{{dateShort .Experiment.CreatedAt}}</time></td>
@@ -76,18 +77,24 @@
   </section>
 
   <section class="section">
-    <div class="section-head"><h2>Pre-registered predictions</h2><span class="count">{{len .Predictions}}</span></div>
+    <div class="section-head"><h2>Predictions</h2><span class="count">{{len .Predictions}}</span></div>
+    <p class="section-note">Predictions are model-authored. The harness records resolution provenance; a prediction remains unresolved unless that record says otherwise.</p>
     {{if .Predictions}}
     <table class="data-table lab-table-stack">
-      <thead><tr><th>Expectation</th><th>Probability</th><th>Tolerance</th><th>Resolved</th><th>Error</th><th>Recorded</th></tr></thead>
+      <thead><tr><th>Expectation</th><th>Basis</th><th>Probability</th><th>Resolution</th><th>Error</th><th>Recorded</th></tr></thead>
       <tbody>
-        {{range .Predictions}}
+        {{range .Predictions}}{{$p := .}}
         <tr>
-          <td data-label="Expectation">{{.Summary}}</td>
+          <td data-label="Expectation">{{.Summary}}{{with .Tolerance}} <span class="entry-auth">{{.}}</span>{{end}}{{with .TargetKey}}<span class="entry-meta mono">{{.}}</span>{{end}}</td>
+          <td data-label="Basis">{{if .Preregistered}}preregistered{{else}}exploratory{{end}}{{with .ExperimentIDs}}<span class="entry-meta">{{range .}} <a href="/laboratory/experiments/{{.}}">{{shortID .}}</a>{{end}}</span>{{end}}</td>
           <td data-label="Probability">{{with .Prediction.Probability}}{{num (derefFloat .)}}{{else}}—{{end}}</td>
-          <td data-label="Tolerance">{{with .Prediction.Tolerance}}{{num (derefFloat .)}}{{else}}—{{end}}</td>
-          <td data-label="Resolved">{{if .Prediction.Resolved}}yes{{else}}no{{end}}</td>
-          <td data-label="Error">{{with .Prediction.ErrorValue}}{{num (derefFloat .)}}{{else}}—{{end}}</td>
+          <td data-label="Resolution">
+            {{.Resolution}}
+            {{with .ResolvedByKind}}<span class="entry-meta">by {{.}}{{with $p.ResolvedByHref}} <a href="{{.}}">{{shortID $p.ResolvedByID}}</a>{{else}}{{with $p.ResolvedByID}} <span class="mono">{{shortID .}}</span>{{end}}{{end}}</span>{{end}}
+            {{with .ResolvedSessionID}}<span class="entry-meta">session <a href="/sessions/{{.}}">{{shortID .}}</a></span>{{end}}
+            {{with .ResolutionNote}}<details class="inline-details"><summary>resolution note</summary><p>{{.}}</p></details>{{end}}
+          </td>
+          <td data-label="Error">{{.Error}}</td>
           <td data-label="Recorded"><time datetime="{{.Prediction.CreatedAt}}">{{dateShort .Prediction.CreatedAt}}</time></td>
         </tr>
         {{end}}
@@ -109,7 +116,9 @@
           <span class="tag">{{humanize .Kind}}</span>
         </div>
         <div class="artifact-item-meta">
-          <span class="mono">{{default .File.ContentType "file"}}</span>
+          <span class="mono">{{default (deref .ContentType) (default .File.ContentType "file")}}</span>
+          {{with .Source}}<span>source {{.}}</span>{{end}}
+          {{with .StepID}}<a href="/activity/{{.}}">step {{.}}</a>{{end}}
           <span>{{with .Size}}{{byteCount (derefInt64 .)}}{{else}}—{{end}}</span>
           <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time>
         </div>

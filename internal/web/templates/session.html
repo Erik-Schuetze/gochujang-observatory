@@ -44,7 +44,7 @@
       </section>
 
       <section class="section">
-        <div class="section-head"><h2>Observations</h2><span class="count">{{len .Observations}}</span><a class="quiet-link" href="/observations?session_id={{.Session.ID}}">Field notes →</a></div>
+        <div class="section-head"><h2>Observations</h2><span class="count">{{len .Observations}}</span>{{if or (eq .Session.Provenance "mock") (eq .Session.Provenance "calibration")}}<a class="quiet-link" href="/archive">Archive observations →</a>{{else}}<a class="quiet-link" href="/observations?session_id={{.Session.ID}}">Field notes →</a>{{end}}</div>
         {{if .Observations}}
         <p>{{plural (len .Observations) "observation" "observations"}} recorded in this session. Parameters, features and provenance are in the field notes.</p>
         {{else}}<p class="quiet-empty">No observations were recorded in this session.</p>{{end}}

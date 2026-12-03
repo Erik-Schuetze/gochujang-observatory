@@ -6,7 +6,6 @@ package web
 
 import (
 	"encoding/json"
-	"fmt"
 	"html/template"
 	"sort"
 	"strings"
@@ -175,163 +174,6 @@ func groupInvestigations(items []InvestigationItem) []InvestigationGroup {
 	return groups
 }
 
-// ---------------------------------------------------------------- predictions
-
-func predictionViews(items []gochu.Prediction) []PredictionView {
-	out := make([]PredictionView, 0, len(items))
-	for _, p := range items {
-		view := PredictionView{
-			ID:       p.ID,
-			Target:   predictionTarget(p.Target),
-			Expected: predictionExpected(p.Expected),
-			Resolved: p.Resolved,
-			Heldout:  p.IsHeldout,
-		}
-		if p.Tolerance != nil {
-			view.Tolerance = "±" + Num(*p.Tolerance)
-		}
-		if p.Resolved {
-			view.Resolution = "resolved"
-			if p.ResolvedAt != nil {
-				view.Resolution = "resolved " + DateShort(*p.ResolvedAt)
-			}
-		} else {
-			view.Resolution = "unresolved"
-		}
-		view.Error = predictionError(p)
-		out = append(out, view)
-	}
-	return out
-}
-
-func predictionTarget(raw json.RawMessage) string {
-	if len(raw) == 0 || string(raw) == "null" {
-		return "—"
-	}
-	var t struct {
-		Kind    string             `json:"kind"`
-		World   string             `json:"world"`
-		Action  string             `json:"action"`
-		Feature string             `json:"feature"`
-		Params  map[string]float64 `json:"params"`
-	}
-	if err := json.Unmarshal(raw, &t); err != nil {
-		return "—"
-	}
-	parts := make([]string, 0, 4)
-	if t.World != "" {
-		parts = append(parts, WorldLabel(t.World))
-	}
-	if t.Action != "" {
-		parts = append(parts, t.Action)
-	}
-	if t.Feature != "" {
-		parts = append(parts, t.Feature)
-	}
-	if len(t.Params) > 0 {
-		keys := make([]string, 0, len(t.Params))
-		for k := range t.Params {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		pairs := make([]string, 0, len(keys))
-		for _, k := range keys {
-			pairs = append(pairs, k+"="+Num(t.Params[k]))
-		}
-		parts = append(parts, "("+strings.Join(pairs, ", ")+")")
-	}
-	if len(parts) == 0 {
-		return "—"
-	}
-	return strings.Join(parts, " · ")
-}
-
-func predictionExpected(raw json.RawMessage) string {
-	if len(raw) == 0 || string(raw) == "null" {
-		return "—"
-	}
-	var e struct {
-		Kind  string          `json:"kind"`
-		Value json.RawMessage `json:"value"`
-	}
-	if err := json.Unmarshal(raw, &e); err != nil {
-		return "—"
-	}
-	value := formatJSONValue(e.Value)
-	if e.Kind == "" {
-		return value
-	}
-	return e.Kind + " " + value
-}
-
-func predictionError(p gochu.Prediction) string {
-	parts := make([]string, 0, 2)
-	if p.ErrorKind != nil && *p.ErrorKind != "" {
-		parts = append(parts, Humanize(*p.ErrorKind))
-	}
-	if p.ErrorValue != nil {
-		parts = append(parts, Num(*p.ErrorValue))
-	}
-	if p.Brier != nil {
-		parts = append(parts, "Brier "+Num(*p.Brier))
-	}
-	if len(parts) == 0 {
-		return "—"
-	}
-	return strings.Join(parts, " ")
-}
-
-func formatJSONValue(raw json.RawMessage) string {
-	if len(raw) == 0 || string(raw) == "null" {
-		return "—"
-	}
-	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return string(raw)
-	}
-	switch x := v.(type) {
-	case float64:
-		return Num(x)
-	case string:
-		return x
-	case bool:
-		return fmt.Sprint(x)
-	default:
-		b, err := json.Marshal(x)
-		if err != nil {
-			return fmt.Sprint(x)
-		}
-		return string(b)
-	}
-}
-
-// --------------------------------------------------------------- experiments
-
-func runViews(items []gochu.ExperimentRun) []RunView {
-	out := make([]RunView, 0, len(items))
-	for _, r := range items {
-		view := RunView{Run: r, ID: r.ID, Status: StatusLabel(r.Status), Metrics: r.Metrics}
-		if r.ExitCode != nil {
-			view.ExitCode = fmt.Sprint(*r.ExitCode)
-		} else {
-			view.ExitCode = "—"
-		}
-		if r.Seed != nil {
-			view.Seed = fmt.Sprint(*r.Seed)
-		} else {
-			view.Seed = "—"
-		}
-		if r.WallTime != nil {
-			view.Wall = fmt.Sprintf("%.3fs", *r.WallTime)
-		} else {
-			view.Wall = "—"
-		}
-		out = append(out, view)
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].ID > out[j].ID })
-	return out
-}
-
 // -------------------------------------------------------------- page shaping
 
 type NoteView struct {
@@ -368,6 +210,31 @@ type ConclusionView struct {
 	Date          string
 }
 
+// LifecycleEventView is one append-only question event. The event record and
+// transition are harness-recorded; note text is shown as recorded without
+// inferring a resolution the canonical question status does not carry.
+type LifecycleEventView struct {
+	ID            string
+	Event         string
+	EventLabel    string
+	FromStatus    string
+	ToStatus      string
+	HasTransition bool
+	Note          string
+	Evidence      json.RawMessage
+	CreatedAt     string
+}
+
+// ConclusionEventView is a recorded conclusion event. The text is
+// model-authored and retained even when a later event reopened the question.
+type ConclusionEventView struct {
+	ID        string
+	Text      string
+	ToStatus  string
+	CreatedAt string
+	Evidence  json.RawMessage
+}
+
 type InvestigationPage struct {
 	Base
 	Thread          gochu.Thread
@@ -390,6 +257,114 @@ type InvestigationPage struct {
 	Chart           template.HTML
 	HasChart        bool
 	OriginEmpty     bool
+
+	// Schema v2 question lifecycle. The canonical question status above stays
+	// authoritative; these views explain the recorded path to it.
+	Timeline             []LifecycleEventView
+	HasTimeline          bool
+	LatestConclusion     *ConclusionEventView
+	EarlierConclusions   []ConclusionEventView
+	ConclusionStatusNote string
+}
+
+// lifecycleEvents merges the question lifecycle from the thread with the
+// detail fields, keeping the API's append-only order and removing duplicate
+// event IDs. Thread events win when both are present.
+func lifecycleEvents(thread gochu.Thread) []LifecycleEventView {
+	events := thread.Events
+	if len(events) == 0 {
+		events = thread.Question.LifecycleEvents
+	}
+	if len(events) == 0 {
+		events = thread.Question.StatusHistory
+	}
+	seen := map[string]bool{}
+	out := make([]LifecycleEventView, 0, len(events))
+	for _, e := range events {
+		if e.ID != "" {
+			if seen[e.ID] {
+				continue
+			}
+			seen[e.ID] = true
+		}
+		view := LifecycleEventView{
+			ID:         e.ID,
+			Event:      e.Event,
+			EventLabel: Humanize(strings.ReplaceAll(e.Event, "_", " ")),
+			Note:       strings.TrimSpace(deref(e.Note)),
+			Evidence:   e.Evidence,
+			CreatedAt:  e.CreatedAt,
+		}
+		if view.EventLabel == "" {
+			view.EventLabel = "status event"
+		}
+		if e.FromStatus != nil {
+			view.FromStatus = investigationStatusLabel(*e.FromStatus)
+		}
+		if e.ToStatus != "" {
+			view.ToStatus = investigationStatusLabel(e.ToStatus)
+		}
+		view.HasTransition = view.FromStatus != "" || view.ToStatus != ""
+		out = append(out, view)
+	}
+	return out
+}
+
+// conclusionEvents returns recorded conclusion events newest-first, without
+// inventing one from journal prose or an experiment conclusion.
+func conclusionEvents(thread gochu.Thread) []ConclusionEventView {
+	events := thread.Conclusions
+	if len(events) == 0 {
+		events = thread.Question.Conclusions
+	}
+	if len(events) == 0 {
+		if latest := firstConclusion(thread); latest != nil {
+			events = []gochu.QuestionEvent{*latest}
+		}
+	}
+	seen := map[string]bool{}
+	out := make([]ConclusionEventView, 0, len(events))
+	for _, e := range events {
+		if e.ID != "" {
+			if seen[e.ID] {
+				continue
+			}
+			seen[e.ID] = true
+		}
+		out = append(out, ConclusionEventView{
+			ID:        e.ID,
+			Text:      strings.TrimSpace(deref(e.Note)),
+			ToStatus:  investigationStatusLabel(e.ToStatus),
+			CreatedAt: e.CreatedAt,
+			Evidence:  e.Evidence,
+		})
+	}
+	// The API returns conclusions in append order; show the latest first while
+	// retaining every earlier recorded conclusion.
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+func firstConclusion(thread gochu.Thread) *gochu.QuestionEvent {
+	if thread.LatestConclusion != nil {
+		return thread.LatestConclusion
+	}
+	return thread.Question.LatestConclusion
+}
+
+// conclusionStatusNote states the canonical status when a recorded conclusion
+// exists that the question status does not reflect. It never resolves the
+// question on the page's own authority.
+func conclusionStatusNote(question gochu.Question, latest *ConclusionEventView) string {
+	if latest == nil {
+		return ""
+	}
+	if investigationStatusKey(question.Status) == "concluded" || investigationStatusKey(question.Status) == "resolved" {
+		return ""
+	}
+	return "The question record still says " + investigationStatusLabel(question.Status) + ". The conclusion above is retained as recorded; the status was not changed."
 }
 
 // episodesTaggedWith returns episodes that name the question in their tags.

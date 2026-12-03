@@ -247,6 +247,13 @@ type Session struct {
 	LastStep        int             `json:"last_step"`
 	Current         *bool           `json:"current"`
 	DurationSeconds *float64        `json:"duration_seconds"`
+
+	// Schema v2 prompt/config/server provenance. Optional for older responses.
+	PromptSHA256 *string         `json:"prompt_sha256"`
+	ConfigSHA256 *string         `json:"config_sha256"`
+	GitCommit    *string         `json:"git_commit"`
+	Server       json.RawMessage `json:"server"`
+	Overrides    json.RawMessage `json:"overrides"`
 }
 
 type Step struct {
@@ -282,6 +289,45 @@ type Observation struct {
 	Trust         string          `json:"trust"`
 	ContentHash   *string         `json:"content_hash"`
 	Params        json.RawMessage `json:"params"`
+
+	// Schema v2 retrieval provenance. These are optional so an older API
+	// response decodes without error and the observatory falls back to the
+	// parameters it has always carried.
+	RequestedURL *string             `json:"requested_url"`
+	FinalURL     *string             `json:"final_url"`
+	RetrievedAt  *string             `json:"retrieved_at"`
+	HTTPStatus   *int                `json:"http_status"`
+	ContentType  *string             `json:"content_type"`
+	RawSHA256    *string             `json:"raw_sha256"`
+	Provenance   json.RawMessage     `json:"provenance"`
+	Sources      []ObservationSource `json:"sources"`
+}
+
+// ObservationSource is one ordered search result attached to an observation.
+type ObservationSource struct {
+	ID            int64   `json:"id"`
+	ObservationID string  `json:"observation_id"`
+	Rank          *int    `json:"rank"`
+	URL           *string `json:"url"`
+	Title         *string `json:"title"`
+	Snippet       *string `json:"snippet"`
+	Engine        *string `json:"engine"`
+	RetrievedAt   *string `json:"retrieved_at"`
+	CreatedAt     string  `json:"created_at"`
+}
+
+// QuestionEvent is an append-only question lifecycle transition. Note and
+// evidence are model-authored context; the from/to status transition is
+// harness-recorded.
+type QuestionEvent struct {
+	ID         string          `json:"id"`
+	QuestionID string          `json:"question_id"`
+	Event      string          `json:"event"`
+	FromStatus *string         `json:"from_status"`
+	ToStatus   string          `json:"to_status"`
+	Note       *string         `json:"note"`
+	Evidence   json.RawMessage `json:"evidence"`
+	CreatedAt  string          `json:"created_at"`
 }
 
 type Question struct {
@@ -304,6 +350,13 @@ type Question struct {
 	ParentID          *string         `json:"parent_id"`
 	PredictedLP       *float64        `json:"predicted_lp"`
 	RealizedLP        *float64        `json:"realized_lp"`
+
+	// Schema v2 append-only lifecycle data. The canonical status above stays
+	// authoritative; these records explain how it got there.
+	StatusHistory    []QuestionEvent `json:"status_history"`
+	LifecycleEvents  []QuestionEvent `json:"lifecycle_events"`
+	Conclusions      []QuestionEvent `json:"conclusions"`
+	LatestConclusion *QuestionEvent  `json:"latest_conclusion"`
 }
 
 type Origin struct {
@@ -352,6 +405,27 @@ type Prediction struct {
 	Resolved    bool            `json:"resolved"`
 	ResolvedAt  *string         `json:"resolved_at"`
 	IsHeldout   bool            `json:"is_heldout"`
+
+	// Schema v2 resolution and preregistration provenance.
+	TargetKey         *string         `json:"target_key"`
+	Context           json.RawMessage `json:"context"`
+	ResolvedByKind    *string         `json:"resolved_by_kind"`
+	ResolvedByID      *string         `json:"resolved_by_id"`
+	ResolvedSessionID *string         `json:"resolved_session_id"`
+	ResolutionNote    *string         `json:"resolution_note"`
+	Experiments       []ExperimentRef `json:"experiments"`
+	ExperimentIDs     []string        `json:"experiment_ids"`
+	Preregistered     bool            `json:"preregistered"`
+}
+
+// ExperimentRef is the compact experiment link included with a prediction.
+type ExperimentRef struct {
+	ID           string  `json:"id"`
+	PredictionID *string `json:"prediction_id"`
+	Mode         string  `json:"mode"`
+	Status       string  `json:"status"`
+	Title        string  `json:"title"`
+	CreatedAt    string  `json:"created_at"`
 }
 
 type Revision struct {
@@ -420,6 +494,11 @@ type Experiment struct {
 	Status       string          `json:"status"`
 	Result       json.RawMessage `json:"result"`
 	Conclusion   *string         `json:"conclusion"`
+
+	// Detail responses add the cited prediction and whether this experiment was
+	// preregistered against it. Optional for list responses.
+	Prediction    *Prediction `json:"prediction"`
+	Preregistered bool        `json:"preregistered"`
 }
 
 type ExperimentRun struct {
@@ -487,6 +566,11 @@ type Artifact struct {
 	Retrievable bool            `json:"retrievable"`
 	ContentURL  string          `json:"content_url"`
 	File        ArtifactFile    `json:"file"`
+
+	// Schema v2 recorded artifact metadata. Optional for older responses.
+	ContentType *string `json:"content_type"`
+	StepID      *int64  `json:"step_id"`
+	Source      *string `json:"source"`
 }
 
 type ArtifactFile struct {
@@ -522,6 +606,11 @@ type Thread struct {
 	Counts             map[string]int `json:"counts"`
 	APIVersion         string         `json:"api_version"`
 	GeneratedAt        string         `json:"generated_at"`
+
+	// Schema v2 append-only question lifecycle. Optional for older responses.
+	Events           []QuestionEvent `json:"events"`
+	Conclusions      []QuestionEvent `json:"conclusions"`
+	LatestConclusion *QuestionEvent  `json:"latest_conclusion"`
 }
 
 type ThreadSummary struct {
@@ -530,6 +619,50 @@ type ThreadSummary struct {
 	ParentID             *string        `json:"parent_id"`
 	OriginObservationIDs []string       `json:"origin_observation_ids"`
 	Counts               map[string]int `json:"counts"`
+}
+
+// SourceBreakdown is the read-only /v1/sources aggregate over recorded
+// observation provenance. Counts describe fetch activity, not importance.
+type SourceBreakdown struct {
+	Object           string          `json:"object"`
+	APIVersion       string          `json:"api_version"`
+	GeneratedAt      string          `json:"generated_at"`
+	Mode             string          `json:"mode"`
+	ReadOnly         bool            `json:"read_only"`
+	Domains          []SourceCount   `json:"domains"`
+	Sources          []SourceCount   `json:"sources"`
+	Engines          []SourceCount   `json:"engines"`
+	CacheHits        int             `json:"cache_hits"`
+	PDFDocuments     int             `json:"pdf_documents"`
+	ObservationCount int             `json:"observation_count"`
+	Filters          json.RawMessage `json:"filters"`
+	Scope            SourceScope     `json:"scope"`
+	Note             string          `json:"note"`
+}
+
+type SourceCount struct {
+	Domain string `json:"domain"`
+	Source string `json:"source"`
+	Engine string `json:"engine"`
+	Count  int    `json:"count"`
+}
+
+// Label returns the non-empty key of the count row.
+func (c SourceCount) Label() string {
+	switch {
+	case c.Domain != "":
+		return c.Domain
+	case c.Source != "":
+		return c.Source
+	default:
+		return c.Engine
+	}
+}
+
+type SourceScope struct {
+	IncludeMock      bool `json:"include_mock"`
+	IncludeSynthetic bool `json:"include_synthetic"`
+	Raw              bool `json:"raw"`
 }
 
 type Memory struct {
