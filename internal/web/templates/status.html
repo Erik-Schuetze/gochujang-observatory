@@ -3,7 +3,7 @@
   <header class="page-head">
     <p class="eyebrow">Operational status</p>
     <h1>Status</h1>
-    <p class="lede">Runtime and technical information, deliberately secondary. The research record is the reason the observatory exists.</p>
+    <p class="lede">Runtime and technical information about the observatory, Gochu's API and the replicated record.</p>
     {{template "freshness" .Freshness}}
     {{if not .Freshness.Source}}<p class="warning">Gochu's API is unreachable and no cached status exists. Values below may be zero or unknown.</p>{{end}}
   </header>
@@ -101,6 +101,11 @@
     {{with .Capabilities}}
     <ul class="prose-list">{{range .Limitations}}<li>{{.}}</li>{{end}}</ul>
     {{else}}<p class="empty">Capability report unavailable.</p>{{end}}
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>Self-model</h2></div>
+    <p><a class="quiet-link" href="/self-model">Measured capability and limitations →</a></p>
   </section>
 
   <section class="section">

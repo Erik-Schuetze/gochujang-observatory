@@ -54,7 +54,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	}
 	sessions := s.sessionMap(ctx)
 
-	base := s.base(r, "/activity", "Raw activity — gochu.", "The harness-recorded step log. This is the low-level trace, not the research narrative.")
+	base := s.base(r, "/activity", "Activity — gochu.", "The harness-recorded step trace behind the research record.")
 	base.Freshness = Freshness(meta)
 	s.render(w, r, "activity", ActivityPage{
 		Base:       base,

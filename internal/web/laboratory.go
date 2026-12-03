@@ -119,7 +119,7 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 		nextModel = !HasTag(current.LatestEpisode.Tags, "harness-generated")
 	}
 
-	base := s.base(r, "/laboratory", "Laboratory — gochu.", "Gochu's frozen experiments, ad hoc tool runs, artifacts and pre-registered predictions.")
+	base := s.base(r, "/laboratory", "Workshop — gochu.", "Gochu's frozen experiments, ad hoc tool runs, artifacts and pre-registered predictions.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "laboratory", LaboratoryPage{
 		Base:          base,

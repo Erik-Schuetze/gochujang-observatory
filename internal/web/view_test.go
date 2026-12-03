@@ -69,7 +69,7 @@ func TestReplicaFreshness(t *testing.T) {
 		ReceivedAt: now.Add(-1 * time.Minute).Format(time.RFC3339), AgeSeconds: 60,
 	}
 	f := FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, sync)
-	if !f.IsReplica || f.Label != "Replicated" || !strings.Contains(f.Detail, "Last successful sync") {
+	if !f.IsReplica || f.Label != "Data synced" || !strings.Contains(f.Detail, "Last successful sync") {
 		t.Fatalf("replica freshness=%+v", f)
 	}
 	if f.Class != "replica" {
@@ -79,14 +79,14 @@ func TestReplicaFreshness(t *testing.T) {
 	stale := *sync
 	stale.Stale = true
 	f = FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, &stale)
-	if f.Label != "Replication stale" || f.Class != "replica-stale" {
+	if f.Label != "Sync stale" || f.Class != "replica-stale" {
 		t.Fatalf("stale freshness=%+v", f)
 	}
 
 	unavailable := *sync
 	unavailable.Available = false
 	f = FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, &unavailable)
-	if f.Label != "No replication" {
+	if f.Label != "No snapshot yet" {
 		t.Fatalf("unavailable freshness=%+v", f)
 	}
 
@@ -134,6 +134,33 @@ func TestReplicaOpsNeverActive(t *testing.T) {
 	ops = BuildOps(health, current, FreshnessWith(cache.Meta{Source: "cached", FetchedAt: now}, sync))
 	if ops.Active || !strings.Contains(ops.Detail, "in-cluster API is unreachable") {
 		t.Fatalf("cached replica ops=%+v", ops)
+	}
+}
+
+func TestHomeExhibitionExcludesPlumbingAndBookkeeping(t *testing.T) {
+	realSession := "S-1111111111111111"
+	mockSession := "S-2222222222222222"
+	sessions := map[string]gochu.Session{
+		realSession: {ID: realSession, Provenance: "real"},
+		mockSession: {ID: mockSession, Provenance: "mock"},
+	}
+	episodes := []gochu.Episode{
+		{ID: "EP-real", SessionID: &realSession, Title: "Closed a question", Outcome: ended("Resolved."), Tags: []string{"synthetic"}},
+		{ID: "EP-mock", SessionID: &mockSession, Title: "Mock loop", Outcome: ended("plumbing-validated"), Tags: []string{"mock", "harness-test"}},
+		{ID: "EP-harness", SessionID: &realSession, Title: "Session without accepted checkpoint", Outcome: ended("incomplete"), Tags: []string{"harness-generated", "no-checkpoint"}},
+	}
+	exhibition := homeExhibition(episodes, nil, sessions)
+	if len(exhibition) != 1 || exhibition[0].ID != "EP-real" {
+		t.Fatalf("exhibition=%+v", exhibition)
+	}
+
+	notes := []gochu.Note{
+		{ID: "N-real", SessionID: &realSession, CreatedAt: "2026-12-03T20:00:00+00:00", Text: "A research note."},
+		{ID: "N-mock", SessionID: &mockSession, CreatedAt: "2026-12-03T20:01:00+00:00", Text: "A plumbing note."},
+	}
+	notebook := homeNotebook(episodes, notes, nil, sessions, exhibition)
+	if len(notebook) != 1 || notebook[0].ID != "N-real" {
+		t.Fatalf("notebook=%+v", notebook)
 	}
 }
 
@@ -206,7 +233,7 @@ func TestTemplatesParseAndHomeRendersEmpty(t *testing.T) {
 	if err := srv.templates.ExecuteTemplate(&buf, "home", HomePage{Base: base}); err != nil {
 		t.Fatalf("render home: %v", err)
 	}
-	if !strings.Contains(buf.String(), "No open investigation yet.") {
+	if !strings.Contains(buf.String(), "No open investigations yet.") {
 		t.Fatalf("empty home did not render honestly: %s", buf.String()[:200])
 	}
 }

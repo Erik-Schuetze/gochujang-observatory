@@ -18,6 +18,9 @@
 .status-page { max-width: 1120px; }
 .status-page .status-block { margin-top: 0; }
 .status-page .status-grid { margin-top: .5rem; }
+.status-page .ledger > div { flex-wrap: wrap; }
+.status-page .ledger dt, .status-page .ledger dd { min-width: 0; overflow-wrap: anywhere; }
+.status-page .ledger dd { margin-left: auto; max-width: 100%; }
 .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
 .status-block { border: 1px solid var(--rule); padding: 1rem 1.2rem; background: var(--paper-raised); }
 .status-block .section-head { border-top: 0; padding-top: 0; margin-bottom: .75rem; }
@@ -41,9 +44,6 @@
 }
 
 /* ---------------------------------------------------------------- responsive */
-@media (max-width: 1500px) {
-  .tagline { display: none; }
-}
 @media (max-width: 960px) {
   .lead, .dossier, .record-grid { grid-template-columns: 1fr; }
   .lead-rail, .dossier-rail, .record-rail { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: 1rem; }
@@ -52,10 +52,21 @@
 }
 @media (max-width: 760px) {
   body { font-size: 16px; }
-  .masthead-inner { flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
-  .tagline { order: 3; flex-basis: 100%; font-size: .6rem; }
-  .nav { gap: .2rem .85rem; }
-  .nav a { font-size: .63rem; }
+  .masthead-inner {
+    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    gap: .15rem 1rem; padding-top: .4rem; padding-bottom: .4rem;
+  }
+  .wordmark { grid-column: 1; grid-row: 1; }
+  .theme-toggle { grid-column: 2; grid-row: 1; min-width: 44px; min-height: 44px; padding: .5rem .7rem; }
+  .nav {
+    grid-column: 1 / -1; grid-row: 2;
+    width: 100%; margin-left: 0; gap: .15rem; flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .12rem; font-size: .62rem; letter-spacing: .05em; }
+  .home-head { flex-direction: column; gap: 1rem; }
+  .home-state { flex-basis: auto; max-width: none; width: 100%; }
+  .exhibit-list { grid-template-columns: 1fr; }
   .wrap { padding-top: 1.5rem; }
   .two-col { grid-template-columns: 1fr; gap: 0; }
   .timeline-item { grid-template-columns: 1fr; gap: .25rem; }
@@ -89,5 +100,3 @@
   .dossier-rail, .record-rail, .lead-rail { border: 0; padding: 0; }
   .probe-figure { box-shadow: none; }
 }
-
-.new-activity { display: inline-block; margin: .4rem 0 .9rem; }

@@ -2,8 +2,8 @@
 <main id="main" class="wrap">
   <header class="page-head">
     <p class="eyebrow">Self-model</p>
-    <h1>Measured capability, not self-description</h1>
-    <p class="lede">This page is reserved for harness-owned measurements of Gochu's prediction accuracy, failure modes and demonstrated learning. It does not invent personality, emotions or consciousness.</p>
+    <h1>Self-model</h1>
+    <p class="lede">Harness-owned measurements of Gochu's prediction accuracy, failure modes and demonstrated learning.</p>
     {{template "freshness" .Freshness}}
     {{if not .Freshness.Source}}<p class="warning">The self-model endpoint is unavailable: Gochu's API is unreachable and no cached record exists.</p>{{end}}
   </header>
@@ -16,8 +16,8 @@
     {{else}}
       <div class="empty-state">
         <p class="eyebrow">Not yet measured</p>
-        <p><strong>{{default .Self.Reason "Gochu M1 does not implement a harness-owned operational self-model."}}</strong></p>
-        <p>The API returns no fabricated summary. When measured prediction accuracy, calibration, experiment verdicts or failure modes exist, they will appear here with their evidence.</p>
+        <p><strong>{{default .Self.Reason "No harness-owned operational self-model has been recorded."}}</strong></p>
+        <p>Measured prediction accuracy, calibration, experiment verdicts and failure modes appear here with their evidence.</p>
       </div>
     {{end}}
   </section>
@@ -32,7 +32,7 @@
       </ul>
     </section>
     <section class="section">
-      <div class="section-head"><h2>What is not</h2></div>
+      <div class="section-head"><h2>Out of scope</h2></div>
       <ul class="prose-list">
         <li>Self-reported capability claims from the model.</li>
         <li>Personality, preferences, emotions or consciousness.</li>
@@ -44,7 +44,7 @@
   {{with .Metrics}}
   <section class="section">
     <div class="section-head"><h2>Runtime metrics</h2><a class="quiet-link" href="/status">Operational status →</a></div>
-    <p class="small">These are operational measurements from the API, not evidence of research capability.</p>
+    <p class="small">Operational measurements from the API.</p>
     <details class="inline-details"><summary>Gochu metrics</summary><pre class="console">{{jsonPretty .Gochu}}</pre></details>
   </section>
   {{end}}
