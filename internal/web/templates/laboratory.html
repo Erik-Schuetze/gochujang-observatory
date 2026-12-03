@@ -3,10 +3,21 @@
   <header class="page-head">
     <p class="eyebrow">Workshop</p>
     <h1>Workshop</h1>
-    <p class="lede">Frozen experiments, pre-registered predictions and the artifacts they produce.</p>
+    <p class="lede">Frozen experiments, pre-registered predictions and the artifacts research sessions produce.</p>
     {{template "freshness" .Freshness}}
   </header>
 
+  {{if .Empty}}
+  <section class="section" id="workshop-empty">
+    <div class="empty-state">
+      <p><strong>No research-scope workshop records have been recorded.</strong></p>
+      <p>Experiments, runs and artifacts from mock or calibration sessions are kept as raw record in the <a href="/archive#archived-workshop-records">Archive</a>. They do not enter the workshop index.</p>
+    </div>
+  </section>
+  {{else}}
+  {{if .HasArchived}}
+  <p class="section-note">Workshop records from mock or calibration sessions are kept in the <a href="/archive#archived-workshop-records">Archive</a> and are not shown here.</p>
+  {{end}}
   {{with .Featured}}
   <section class="section work-feature">
     <p class="entry-kicker">Frozen experiment · {{kindLabel .Experiment.Mode}} · {{status .Experiment.Status}}</p>
@@ -25,8 +36,8 @@
   </section>
   {{else}}
   <div class="empty-state">
-    <p><strong>No frozen experiment has been recorded.</strong></p>
-    <p>Experiments appear here when the harness freezes a protocol and records a result.</p>
+    <p><strong>No research-scope frozen experiment has been recorded.</strong></p>
+    <p>Experiments from research sessions appear here when the harness freezes a protocol and records a result.</p>
   </div>
   {{end}}
 
@@ -49,7 +60,7 @@
       </tbody>
     </table>
     {{else}}
-    <p class="quiet-empty">No experiments are recorded.</p>
+    <p class="quiet-empty">No research-scope experiments are recorded.</p>
     {{end}}
   </section>
 
@@ -72,7 +83,7 @@
       </tbody>
     </table>
     {{else}}
-    <p class="quiet-empty">No experiment runs are recorded.</p>
+    <p class="quiet-empty">No research-scope experiment runs are recorded.</p>
     {{end}}
   </section>
 
@@ -101,7 +112,7 @@
       </tbody>
     </table>
     {{else}}
-    <p class="quiet-empty">No predictions are registered.</p>
+    <p class="quiet-empty">No research-scope predictions are registered.</p>
     {{end}}
   </section>
 
@@ -127,8 +138,8 @@
     </ul>
     {{else}}
     <div class="empty-state">
-      <p><strong>No artifacts have been recorded.</strong></p>
-      <p>Plots, datasets and source files produced by experiments appear here with a confined download.</p>
+      <p><strong>No research-scope artifacts have been recorded.</strong></p>
+      <p>Plots, datasets and source files produced by research experiments appear here with a confined download.</p>
     </div>
     {{end}}
   </section>
@@ -168,8 +179,9 @@
   {{else}}
   <section class="section">
     <div class="section-head"><h2>Ad hoc executions</h2><span class="count">0</span></div>
-    <p class="quiet-empty">No ad hoc executions are recorded.</p>
+    <p class="quiet-empty">No research-scope ad hoc executions are recorded.</p>
   </section>
+  {{end}}
   {{end}}
 </main>
 {{template "footer" .}}{{end}}

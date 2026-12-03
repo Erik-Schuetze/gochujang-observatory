@@ -75,7 +75,7 @@
   {{end}}
 
   {{if or .ArchivedExperiments .ArchivedArtifacts}}
-  <section class="section">
+  <section class="section" id="archived-workshop-records">
     <div class="section-head"><h2>Archived workshop records</h2><span class="count">{{add (len .ArchivedExperiments) (len .ArchivedArtifacts)}}</span></div>
     <p class="section-note">Experiments and artifacts recorded in mock or calibration sessions. They are kept here as raw record and are not promoted to the workshop index.</p>
     {{if .ArchivedExperiments}}
