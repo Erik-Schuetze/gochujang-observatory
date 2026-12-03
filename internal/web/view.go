@@ -49,13 +49,10 @@ type Base struct {
 
 func newBase(path, title, description, version, commit, assetVer string) Base {
 	nav := []NavItem{
-		{Label: "journal", Href: "/journal"},
-		{Label: "investigations", Href: "/investigations"},
-		{Label: "field notes", Href: "/observations"},
-		{Label: "laboratory", Href: "/laboratory"},
-		{Label: "archive", Href: "/archive"},
-		{Label: "self-model", Href: "/self-model"},
-		{Label: "status", Href: "/status"},
+		{Label: "Journal", Href: "/journal"},
+		{Label: "Investigations", Href: "/investigations"},
+		{Label: "Workshop", Href: "/laboratory"},
+		{Label: "Archive", Href: "/archive"},
 	}
 	for i := range nav {
 		nav[i].Active = path == nav[i].Href || strings.HasPrefix(path, nav[i].Href+"/")
@@ -97,11 +94,11 @@ func Freshness(meta cache.Meta) FreshnessView {
 	f.Age = Relative(meta.FetchedAt.Format(time.RFC3339))
 	switch meta.Source {
 	case "live":
-		f.Label = "Live"
-		f.Detail = "Gochu's API responded just now."
+		f.Label = "Data synced"
+		f.Detail = "Gochu's API answered just now."
 		f.IsLive = true
 	case "fresh":
-		f.Label = "Snapshot"
+		f.Label = "Data synced"
 		f.Detail = "A recent snapshot, checked " + orJustNow(f.Age) + "."
 	case "cached":
 		f.Label = "Cached view"
@@ -140,19 +137,19 @@ func FreshnessWith(meta cache.Meta, sync *gochu.Sync) FreshnessView {
 	}
 	if !sync.Available {
 		f.Class = "replica-stale"
-		f.Label = "No replication"
+		f.Label = "No snapshot yet"
 		f.Detail = "No research snapshot has been received from Gochu yet."
 		return f
 	}
 	if sync.Stale {
 		f.Class = "replica-stale"
-		f.Label = "Replication stale"
+		f.Label = "Sync stale"
 		f.Detail = "No successful publication for " + f.SyncAge + ". Last sync " + f.LastSync +
 			"; snapshot created " + DateTime(sync.SnapshotCreatedAt) + "."
 		return f
 	}
 	f.Class = "replica"
-	f.Label = "Replicated"
+	f.Label = "Data synced"
 	f.Detail = "Last successful sync " + f.SyncAge + " (" + f.LastSync + ")."
 	return f
 }
@@ -233,7 +230,17 @@ func BuildOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView)
 			return OpsView{Code: "paused", Label: "Paused", Detail: "Gochu is paused between steps."}
 		}
 		if flags.StatusExport.Stale {
-			return OpsView{Code: "stale", Label: "Status stale", Detail: "The harness status export is " + Relative(flags.StatusExport.GeneratedAt) + "; current activity is unknown.", Since: flags.StatusExport.GeneratedAt}
+			state := flags.LastReportedState
+			if state == "" {
+				state = flags.State
+			}
+			label := "Gochu state"
+			detail := "Current activity is unknown; the status export is " + Relative(flags.StatusExport.GeneratedAt) + "."
+			if state != "" && !strings.EqualFold(state, "unknown") {
+				label = "Gochu last active"
+				detail = "Last known Gochu state: " + StatusLabel(state) + ". The status export is " + Relative(flags.StatusExport.GeneratedAt) + "."
+			}
+			return OpsView{Code: "stale", Label: label, Detail: detail, Since: flags.StatusExport.GeneratedAt}
 		}
 	}
 
@@ -300,28 +307,25 @@ func buildReplicaOps(health *gochu.Health, current *gochu.Current, fresh Freshne
 	if lastState == "" {
 		lastState = "unknown"
 	}
-	activity := "Last known Gochu state: " + StatusLabel(lastState)
+	detail := "Last known Gochu state: " + StatusLabel(lastState)
 	if lastAt != "" {
-		activity += " · " + DateTime(lastAt)
+		detail += " · " + DateTime(lastAt)
+	}
+	label := "Gochu last active"
+	if lastAt == "" {
+		label = "Gochu state"
 	}
 
 	if sync == nil || !sync.Available {
-		return OpsView{Code: "replication-unavailable", Label: "No replication",
-			Detail: "No research snapshot has been received from Gochu yet."}
+		return OpsView{Code: "replication-unavailable", Label: label,
+			Detail: "No state has been reported by Gochu yet."}
 	}
-	age := syncAgeLabel(sync)
 	if sync.Stale {
-		return OpsView{Code: "replication-stale", Label: "Replication stale",
-			Detail: "Last successful sync " + DateTime(sync.ReceivedAt) + " (" + age + "). " + activity + ".",
-			Since:  sync.ReceivedAt}
+		return OpsView{Code: "replication-stale", Label: label,
+			Detail: detail + ". The current state is unknown.", Since: sync.ReceivedAt}
 	}
-	label := "Replicated"
-	if sync.AgeSeconds >= 0 && sync.AgeSeconds < 120 {
-		label = "Recently synchronized"
-	}
-	detail := "Last successful sync " + age + " (" + DateTime(sync.ReceivedAt) + "). " + activity + "."
 	if fresh.IsCached {
-		detail = "The in-cluster API is unreachable; showing cached data. " + detail
+		detail = "The in-cluster API is unreachable; showing cached state. " + detail
 	}
 	return OpsView{Code: "replicated", Label: label, Detail: detail, Since: sync.ReceivedAt}
 }
@@ -763,241 +767,3 @@ func FuncMap(md *markdown.Renderer) template.FuncMap {
 		"hasPrefix":   HasPrefix,
 	}
 }
-
-// ------------------------------------------------------------------ page data
-
-type HomePage struct {
-	Base
-	Current        *gochu.Current
-	Status         *gochu.StatusData
-	Health         *gochu.Health
-	Question       *gochu.Question
-	Thread         *gochu.Thread
-	Latest         []Entry
-	OpenQuestions  []gochu.Question
-	Counts         map[string]int
-	Evidence       map[string]int
-	Session        *gochu.Session
-	Episode        *gochu.Episode
-	Calibration    bool
-	HasExperiments bool
-}
-
-type Entry struct {
-	Type             string
-	TypeLabel        string
-	ID               string
-	Title            string
-	Body             string
-	Href             string
-	Time             string
-	Provenance       string
-	ProvenanceLabel  string
-	Tags             []string
-	ModelAuthored    bool
-	HarnessGenerated bool
-	Meta             string
-	Count            int
-}
-
-type Filter struct {
-	Key    string
-	Label  string
-	Count  int
-	Active bool
-}
-
-type JournalPage struct {
-	Base
-	Entries    []Entry
-	Filter     string
-	Filters    []Filter
-	Total      int
-	Offset     int
-	Limit      int
-	HasMore    bool
-	PrevOffset int
-	NextOffset int
-}
-
-type ThreadCard struct {
-	Thread      gochu.ThreadSummary
-	Session     *gochu.Session
-	Calibration bool
-}
-
-type InvestigationListPage struct {
-	Base
-	Threads []ThreadCard
-}
-
-type InvestigationPage struct {
-	Base
-	Thread        gochu.Thread
-	Session       *gochu.Session
-	Episodes      []gochu.Episode
-	Notes         []gochu.Note
-	Calibration   bool
-	NextStep      string
-	NextStepModel bool
-	Chart         template.HTML
-	OriginEmpty   bool
-}
-
-type ObservationFilter struct {
-	World   string
-	Trust   string
-	Session string
-	Action  string
-}
-
-type ObservationsPage struct {
-	Base
-	Observations []gochu.Observation
-	Sessions     map[string]gochu.Session
-	Filter       ObservationFilter
-	Total        int
-	Offset       int
-	Limit        int
-	HasMore      bool
-	PrevOffset   int
-	NextOffset   int
-	Chart        template.HTML
-	Evidence     map[string]int
-}
-
-type ObservationPage struct {
-	Base
-	Observation gochu.Observation
-	Session     *gochu.Session
-	Features    []Pair
-	Params      []Pair
-}
-
-type SessionPage struct {
-	Base
-	Session      gochu.Session
-	Episodes     []gochu.Episode
-	Notes        []gochu.Note
-	Questions    []gochu.Question
-	Observations []gochu.Observation
-	Activity     []gochu.Step
-}
-
-type EpisodePage struct {
-	Base
-	Episode gochu.Episode
-	Session *gochu.Session
-}
-
-type NotePage struct {
-	Base
-	Note         gochu.Note
-	Session      *gochu.Session
-	Observations []gochu.Observation
-}
-
-type AdHocRun struct {
-	Step    gochu.Step
-	Session *gochu.Session
-	Detail  gochu.StepDetail
-}
-
-type LaboratoryPage struct {
-	Base
-	Experiments   []gochu.Experiment
-	Runs          []gochu.ExperimentRun
-	Artifacts     []gochu.Artifact
-	Predictions   []gochu.Prediction
-	AdHoc         []AdHocRun
-	OpenQuestion  *gochu.Question
-	NextStep      string
-	NextStepModel bool
-}
-
-type ExperimentPage struct {
-	Base
-	Experiment gochu.Experiment
-	Runs       []gochu.ExperimentRun
-	Artifacts  []gochu.Artifact
-}
-
-type ArtifactPage struct {
-	Base
-	Artifact gochu.Artifact
-}
-
-type ArchivePage struct {
-	Base
-	Memory            *gochu.Memory
-	Search            *gochu.MemorySearch
-	Skills            *gochu.Skills
-	Retrieval         []gochu.RetrievalEntry
-	Notes             []gochu.Note
-	Query             string
-	Kinds             string
-	Results           []SearchResult
-	SearchUnavailable bool
-}
-
-type SearchResult struct {
-	Item gochu.MemorySearchItem
-	Href string
-	Kind string
-}
-
-type SelfModelPage struct {
-	Base
-	Self    gochu.SelfModel
-	Metrics *gochu.Metrics
-}
-
-type StatusPage struct {
-	Base
-	Health          *gochu.Health
-	Status          *gochu.StatusEnvelope
-	StatusData      *gochu.StatusData
-	Metrics         *gochu.Metrics
-	Capabilities    *gochu.Capabilities
-	Sync            *gochu.Sync
-	Cache           cache.Stats
-	UpstreamLatency time.Duration
-	LastError       string
-}
-
-type ActivityPage struct {
-	Base
-	Steps      []gochu.Step
-	Sessions   map[string]gochu.Session
-	SessionID  string
-	Kind       string
-	Status     string
-	Offset     int
-	Limit      int
-	HasMore    bool
-	PrevOffset int
-	NextOffset int
-}
-
-type ActivityDetailPage struct {
-	Base
-	Step    gochu.Step
-	Detail  gochu.StepDetail
-	Session *gochu.Session
-}
-
-type TheoryPage struct {
-	Base
-	Theory   gochu.Theory
-	Question *gochu.Question
-}
-
-type AtlasPage struct{ Base }
-type AboutPage struct{ Base }
-type NotFoundPage struct{ Base }
-type ErrorPage struct {
-	Base
-	Message string
-}
-
-type MemoryPage struct{ Base }

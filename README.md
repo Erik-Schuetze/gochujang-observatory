@@ -220,7 +220,6 @@ See [`docs/DESIGN.md`](docs/DESIGN.md).
 
 - No experiments, artifacts, predictions, theories, skills or self-model
   measurements exist yet; the pages state this rather than filling the space.
-- Atlas is deferred: the derived graph is too sparse to visualize responsibly.
 - Math/TeX is deferred until structured math appears in records.
 - The human clean-session report is not a canonical record and is not served.
 

@@ -7,6 +7,27 @@ import (
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
 )
 
+type ActivityPage struct {
+	Base
+	Steps      []gochu.Step
+	Sessions   map[string]gochu.Session
+	SessionID  string
+	Kind       string
+	Status     string
+	Offset     int
+	Limit      int
+	HasMore    bool
+	PrevOffset int
+	NextOffset int
+}
+
+type ActivityDetailPage struct {
+	Base
+	Step    gochu.Step
+	Detail  gochu.StepDetail
+	Session *gochu.Session
+}
+
 func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := s.reqCtx(r)
 	defer cancel()
@@ -33,7 +54,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	}
 	sessions := s.sessionMap(ctx)
 
-	base := s.base(r, "/activity", "Raw activity — gochu.", "The harness-recorded step log. This is the low-level trace, not the research narrative.")
+	base := s.base(r, "/activity", "Activity — gochu.", "The harness-recorded step trace behind the research record.")
 	base.Freshness = Freshness(meta)
 	s.render(w, r, "activity", ActivityPage{
 		Base:       base,

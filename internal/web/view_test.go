@@ -69,7 +69,7 @@ func TestReplicaFreshness(t *testing.T) {
 		ReceivedAt: now.Add(-1 * time.Minute).Format(time.RFC3339), AgeSeconds: 60,
 	}
 	f := FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, sync)
-	if !f.IsReplica || f.Label != "Replicated" || !strings.Contains(f.Detail, "Last successful sync") {
+	if !f.IsReplica || f.Label != "Data synced" || !strings.Contains(f.Detail, "Last successful sync") {
 		t.Fatalf("replica freshness=%+v", f)
 	}
 	if f.Class != "replica" {
@@ -79,14 +79,14 @@ func TestReplicaFreshness(t *testing.T) {
 	stale := *sync
 	stale.Stale = true
 	f = FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, &stale)
-	if f.Label != "Replication stale" || f.Class != "replica-stale" {
+	if f.Label != "Sync stale" || f.Class != "replica-stale" {
 		t.Fatalf("stale freshness=%+v", f)
 	}
 
 	unavailable := *sync
 	unavailable.Available = false
 	f = FreshnessWith(cache.Meta{Source: "live", FetchedAt: now}, &unavailable)
-	if f.Label != "No replication" {
+	if f.Label != "No snapshot yet" {
 		t.Fatalf("unavailable freshness=%+v", f)
 	}
 
@@ -137,6 +137,33 @@ func TestReplicaOpsNeverActive(t *testing.T) {
 	}
 }
 
+func TestHomeExhibitionExcludesPlumbingAndBookkeeping(t *testing.T) {
+	realSession := "S-1111111111111111"
+	mockSession := "S-2222222222222222"
+	sessions := map[string]gochu.Session{
+		realSession: {ID: realSession, Provenance: "real"},
+		mockSession: {ID: mockSession, Provenance: "mock"},
+	}
+	episodes := []gochu.Episode{
+		{ID: "EP-real", SessionID: &realSession, Title: "Closed a question", Outcome: ended("Resolved."), Tags: []string{"synthetic"}},
+		{ID: "EP-mock", SessionID: &mockSession, Title: "Mock loop", Outcome: ended("plumbing-validated"), Tags: []string{"mock", "harness-test"}},
+		{ID: "EP-harness", SessionID: &realSession, Title: "Session without accepted checkpoint", Outcome: ended("incomplete"), Tags: []string{"harness-generated", "no-checkpoint"}},
+	}
+	exhibition := homeExhibition(episodes, nil, sessions)
+	if len(exhibition) != 1 || exhibition[0].ID != "EP-real" {
+		t.Fatalf("exhibition=%+v", exhibition)
+	}
+
+	notes := []gochu.Note{
+		{ID: "N-real", SessionID: &realSession, CreatedAt: "2026-12-03T20:00:00+00:00", Text: "A research note."},
+		{ID: "N-mock", SessionID: &mockSession, CreatedAt: "2026-12-03T20:01:00+00:00", Text: "A plumbing note."},
+	}
+	notebook := homeNotebook(episodes, notes, nil, sessions, exhibition)
+	if len(notebook) != 1 || notebook[0].ID != "N-real" {
+		t.Fatalf("notebook=%+v", notebook)
+	}
+}
+
 func TestProbePoints(t *testing.T) {
 	mk := func(id, sid string, x, y, y1, y2 float64) gochu.Observation {
 		p, _ := json.Marshal(map[string]float64{"x": x, "y": y})
@@ -150,6 +177,120 @@ func TestProbePoints(t *testing.T) {
 	})
 	if len(points) != 2 || len(series) != 1 || series[0].Class != "probe-dot-a" {
 		t.Fatalf("points=%d series=%+v", len(points), series)
+	}
+}
+
+func TestObservationSchemaV2AndLegacy(t *testing.T) {
+	v2 := `{"object":"observation","id":"OBS-0000000000000001","world":"web","action":"search","content":"Title: Example",
+		"requested_url":"https://example.org/start","final_url":"https://example.org/final","retrieved_at":"2026-12-03T17:00:00+00:00",
+		"http_status":200,"content_type":"text/html","raw_sha256":"abc",
+		"sources":[{"id":1,"rank":1,"url":"https://example.org/result","title":"Result","snippet":"Snippet","engine":"searxng","retrieved_at":"2026-12-03T17:00:00+00:00"}]}`
+	var o gochu.Observation
+	if err := json.Unmarshal([]byte(v2), &o); err != nil {
+		t.Fatal(err)
+	}
+	if o.RequestedURL == nil || *o.RequestedURL != "https://example.org/start" || o.HTTPStatus == nil || *o.HTTPStatus != 200 || len(o.Sources) != 1 || o.Sources[0].Rank == nil || *o.Sources[0].Rank != 1 {
+		t.Fatalf("schema v2 not decoded: %+v", o)
+	}
+
+	var legacy gochu.Observation
+	if err := json.Unmarshal([]byte(`{"id":"OBS-0000000000000002","world":"web","source":"searxng"}`), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	if legacy.FinalURL != nil || len(legacy.Sources) != 0 {
+		t.Fatalf("legacy response should leave new fields empty: %+v", legacy)
+	}
+	view := newObservationView(legacy)
+	if view.Domain != "" || len(view.Sources) != 0 {
+		t.Fatalf("legacy view fabricated provenance: %+v", view)
+	}
+}
+
+func TestObservationViewSafeSourceLinks(t *testing.T) {
+	bad := "javascript:alert(1)"
+	good := "https://example.org/result"
+	req := "https://example.org/start"
+	final := "HTTPS://EXAMPLE.ORG/final"
+	rank := 2
+	o := gochu.Observation{
+		ID: "OBS-0000000000000003", World: "web", Content: "Title: Result",
+		RequestedURL: &req, FinalURL: &final,
+		Sources: []gochu.ObservationSource{
+			{Rank: &rank, URL: &good, Title: &good},
+			{URL: &bad, Title: &bad},
+		},
+	}
+	v := newObservationView(o)
+	if v.RequestedHref != req || v.FinalHref == "" || v.Domain != "example.org" {
+		t.Fatalf("safe links/domain=%+v", v)
+	}
+	if len(v.Sources) != 2 || v.Sources[0].Href != good || v.Sources[1].Href != "" {
+		t.Fatalf("source hrefs=%+v", v.Sources)
+	}
+	for _, item := range v.Provenance {
+		lower := strings.ToLower(item.Href)
+		if item.Href != "" && !strings.HasPrefix(lower, "https://") && !strings.HasPrefix(lower, "http://") {
+			t.Fatalf("unsafe href escaped: %+v", item)
+		}
+	}
+}
+
+func TestLifecycleAndConclusionViews(t *testing.T) {
+	open := "open"
+	concluded := "concluded"
+	note := "residual stayed below threshold"
+	thread := gochu.Thread{
+		Question: gochu.Question{ID: "Q-1111111111111111", Status: "open"},
+		Events: []gochu.QuestionEvent{
+			{ID: "QEV-0000000000000001", Event: "conclude", FromStatus: &open, ToStatus: concluded, Note: &note, CreatedAt: "2026-12-03T17:00:00+00:00"},
+			{ID: "QEV-0000000000000002", Event: "reopen", FromStatus: &concluded, ToStatus: open, CreatedAt: "2026-12-03T18:00:00+00:00"},
+		},
+		Conclusions: []gochu.QuestionEvent{
+			{ID: "QEV-0000000000000001", Event: "conclude", ToStatus: concluded, Note: &note},
+		},
+	}
+	timeline := lifecycleEvents(thread)
+	if len(timeline) != 2 || timeline[0].EventLabel != "conclude" || timeline[1].EventLabel != "reopen" || !timeline[0].HasTransition {
+		t.Fatalf("timeline=%+v", timeline)
+	}
+	conclusions := conclusionEvents(thread)
+	if len(conclusions) != 1 || conclusions[0].Text != note {
+		t.Fatalf("conclusions=%+v", conclusions)
+	}
+	if msg := conclusionStatusNote(thread.Question, &conclusions[0]); !strings.Contains(msg, "still says open") {
+		t.Fatalf("status note did not keep canonical status authoritative: %q", msg)
+	}
+}
+
+func TestSharedPredictionViewResolutionProvenance(t *testing.T) {
+	kind := "observation"
+	id := "OBS-0000000000000001"
+	session := "S-1111111111111111"
+	note := "resolved against the cited draw"
+	p := gochu.Prediction{
+		ID: "PRED-0000000000000001", Resolved: true, ResolvedByKind: &kind, ResolvedByID: &id,
+		ResolvedSessionID: &session, ResolutionNote: &note, ExperimentIDs: []string{"EXP-0000000000000001"},
+	}
+	v := newPredictionView(p)
+	if !v.Resolved || v.ResolvedByHref != "/observations/"+id || v.ResolvedSessionHref != "/sessions/"+session || !v.Preregistered || v.ResolutionNote != note {
+		t.Fatalf("prediction view=%+v", v)
+	}
+	unresolved := newPredictionView(gochu.Prediction{ID: "PRED-0000000000000002", ResolutionNote: &note})
+	if unresolved.Resolved || unresolved.Resolution != "unresolved" || unresolved.ResolutionNote != "" {
+		t.Fatalf("unresolved prose was treated as resolution: %+v", unresolved)
+	}
+}
+
+func TestArtifactViewRecordedProvenance(t *testing.T) {
+	ct, source := "application/json", "experiment_output"
+	step := int64(42)
+	s := &Server{}
+	v := s.artifactView(t.Context(), gochu.Artifact{
+		ID: "ART-0000000000000001", Name: "result.json", Kind: "experiment_output",
+		Retrievable: false, ContentType: &ct, Source: &source, StepID: &step,
+	})
+	if v.Class != "unavailable" || v.RecordedContentType != ct || v.Source != source || v.StepID != "42" || v.StepHref != "/activity/42" {
+		t.Fatalf("artifact view=%+v", v)
 	}
 }
 
@@ -189,6 +330,43 @@ func TestTextHelpers(t *testing.T) {
 	}
 }
 
+func TestInvestigationLifecycleTemplate(t *testing.T) {
+	u, _ := url.Parse("http://127.0.0.1:1/v1")
+	client, err := gochu.New(gochu.Options{BaseURL: u, Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	store := cache.New(t.TempDir(), log)
+	srv, err := New(config.Config{Version: "test", Commit: "abc", PublicURL: "http://localhost:8090", Addr: ":0", StartedAt: time.Now()}, client, store, log)
+	if err != nil {
+		t.Fatalf("template parse: %v", err)
+	}
+	q := gochu.Question{ID: "Q-1111111111111111", Text: "A recorded question", Status: "open"}
+	latest := &ConclusionEventView{ID: "QEV-0000000000000001", Text: "The recorded conclusion.", ToStatus: "concluded", CreatedAt: "2026-12-03T17:00:00+00:00"}
+	page := InvestigationPage{
+		Base:                 newBase("/investigations/Q-1111111111111111", "test", "desc", "test", "abc", "test"),
+		Thread:               gochu.Thread{Question: q},
+		Question:             q,
+		StatusLabel:          "open",
+		Timeline:             []LifecycleEventView{{ID: "QEV-0000000000000001", EventLabel: "conclude", FromStatus: "open", ToStatus: "concluded", HasTransition: true, Note: "A recorded note.", CreatedAt: "2026-12-03T17:00:00+00:00"}},
+		HasTimeline:          true,
+		LatestConclusion:     latest,
+		EarlierConclusions:   []ConclusionEventView{{ID: "QEV-0000000000000002", Text: "An earlier conclusion."}},
+		ConclusionStatusNote: conclusionStatusNote(q, latest),
+	}
+	var buf bytes.Buffer
+	if err := srv.templates.ExecuteTemplate(&buf, "investigation", page); err != nil {
+		t.Fatalf("render investigation: %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{"Latest recorded conclusion", "Model-authored conclusion", "Status history", "Harness-recorded lifecycle", "Earlier recorded conclusions", "still says open"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in lifecycle render", want)
+		}
+	}
+}
+
 func TestTemplatesParseAndHomeRendersEmpty(t *testing.T) {
 	u, _ := url.Parse("http://127.0.0.1:1/v1")
 	client, err := gochu.New(gochu.Options{BaseURL: u, Timeout: time.Second})
@@ -206,7 +384,7 @@ func TestTemplatesParseAndHomeRendersEmpty(t *testing.T) {
 	if err := srv.templates.ExecuteTemplate(&buf, "home", HomePage{Base: base}); err != nil {
 		t.Fatalf("render home: %v", err)
 	}
-	if !strings.Contains(buf.String(), "No open investigation yet.") {
+	if !strings.Contains(buf.String(), "No open investigations yet.") {
 		t.Fatalf("empty home did not render honestly: %s", buf.String()[:200])
 	}
 }

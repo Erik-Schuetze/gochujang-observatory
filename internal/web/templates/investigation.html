@@ -1,32 +1,106 @@
 {{define "investigation"}}{{template "head" .}}{{template "masthead" .}}
-{{$root := .}}{{$q := .Thread.Question}}
+{{$q := .Question}}
 <main id="main" class="wrap investigation">
   <header class="page-head investigation-head">
     <p class="eyebrow">Investigation · {{kindLabel $q.Kind}}</p>
     <h1>{{$q.Text}}</h1>
     <p class="lede">
-      {{status $q.Status}} · opened <time datetime="{{$q.CreatedAt}}">{{dateTime $q.CreatedAt}}</time>
-      {{with .Session}} · <a href="/sessions/{{.ID}}">{{shortID .ID}}</a> ({{provenance .Provenance}}){{end}}
+      Recorded status: <strong>{{.StatusLabel}}</strong>
+      · opened <time datetime="{{$q.CreatedAt}}">{{dateTime $q.CreatedAt}}</time>
+      {{with .Session}} · origin session <a href="/sessions/{{.ID}}">{{shortID .ID}}</a>{{end}}
     </p>
     {{template "freshness" .Freshness}}
   </header>
 
-  {{if .Calibration}}
-  <p class="calibration-note"><span class="tag">Calibration</span> This question is about Gochu's synthetic calibration instrument. Its observations are harness-owned measurements of that instrument, not evidence about the external world.</p>
+  {{if .Mock}}
+  <p class="calibration-note"><span class="entry-type">Mock session</span> This question was recorded while the harness ran a plumbing test.</p>
   {{end}}
+  {{if .Calibration}}
+  <p class="calibration-note"><span class="entry-type">Synthetic instrument</span> The cited observations come from Gochu's synthetic calibration world and measure the harness instrument itself.</p>
+  {{end}}
+  {{if .StatusNote}}<p class="status-note">{{.StatusNote}}</p>{{end}}
 
   <div class="dossier">
     <div class="dossier-main">
+      {{if or $q.MeasurableOutcome $q.Falsification $q.RequiredEvidence}}
       <section class="section">
-        <div class="section-head"><h2>Origin</h2><span class="count">{{len .Thread.OriginObservations}} cited observations</span></div>
+        <div class="section-head"><h2>Question record</h2><span class="count">model-authored</span></div>
+        <dl class="question-record">
+          {{with $q.MeasurableOutcome}}<div><dt>Measurable outcome</dt><dd>{{.}}</dd></div>{{end}}
+          {{with $q.Falsification}}<div><dt>Falsification condition</dt><dd>{{.}}</dd></div>{{end}}
+          {{with $q.RequiredEvidence}}<div><dt>Required evidence</dt><dd>{{.}}</dd></div>{{end}}
+        </dl>
+      </section>
+      {{end}}
+
+      {{with .LatestConclusion}}
+      <section class="section">
+        <div class="section-head"><h2>Latest recorded conclusion</h2><span class="count">model-authored</span></div>
+        {{if .Text}}
+        <p class="record-conclusion"><span class="entry-outcome-label">Model-authored conclusion</span> {{.Text}}</p>
+        {{else}}
+        <p class="quiet-empty">A conclusion event was recorded without retained note text.</p>
+        {{end}}
+        <p class="entry-meta">
+          Harness-recorded lifecycle event
+          {{with .ID}}<span class="mono">{{shortID .}}</span>{{end}}
+          {{with .ToStatus}} · status recorded as {{.}}{{end}}
+          {{with .CreatedAt}} · <time datetime="{{.}}">{{dateTime .}}</time>{{end}}
+        </p>
+        {{with jsonPairs .Evidence}}<details class="inline-details"><summary>Recorded evidence</summary>{{template "jsonpairs" .}}</details>{{end}}
+        {{if $.ConclusionStatusNote}}<p class="status-note">{{$.ConclusionStatusNote}}</p>{{end}}
+      </section>
+      {{end}}
+
+      {{if .EarlierConclusions}}
+      <details class="inline-details earlier-conclusions">
+        <summary>Earlier recorded conclusions ({{len .EarlierConclusions}})</summary>
+        <ol class="record-list">
+          {{range .EarlierConclusions}}
+          <li>
+            <p class="entry-kicker">
+              <span class="entry-type">Model-authored conclusion</span>
+              {{with .ToStatus}}<span>status recorded as {{.}}</span>{{end}}
+              {{with .CreatedAt}}<time datetime="{{.}}">{{dateTime .}}</time>{{end}}
+            </p>
+            {{if .Text}}<p>{{.Text}}</p>{{else}}<p class="quiet-empty">No note text was retained for this event.</p>{{end}}
+            {{with .ID}}<p class="entry-meta mono">{{shortID .}}</p>{{end}}
+          </li>
+          {{end}}
+        </ol>
+      </details>
+      {{end}}
+
+      {{if .HasTimeline}}
+      <section class="section">
+        <div class="section-head"><h2>Status history</h2><span class="count">harness-recorded</span></div>
+        <p class="section-note">The canonical question status is <strong>{{.StatusLabel}}</strong>. These append-only events are the recorded history behind it; the observatory does not derive a status from journal prose.</p>
+        <ol class="timeline">
+          {{range .Timeline}}
+          <li class="timeline-item">
+            <p class="entry-kicker">
+              <span class="entry-type">Harness-recorded lifecycle</span>
+              <span>{{.EventLabel}}</span>
+              {{if .HasTransition}}<span class="timeline-transition">{{default .FromStatus "unrecorded"}} → {{default .ToStatus "unrecorded"}}</span>{{end}}
+              {{with .CreatedAt}}<time datetime="{{.}}">{{dateTime .}}</time>{{end}}
+            </p>
+            {{with .Note}}<p class="timeline-note"><span class="entry-outcome-label">Recorded note</span> {{.}}</p>{{end}}
+            {{with jsonPairs .Evidence}}<details class="inline-details"><summary>Recorded evidence</summary>{{template "jsonpairs" .}}</details>{{end}}
+          </li>
+          {{end}}
+        </ol>
+      </section>
+      {{end}}
+
+      <section class="section">
+        <div class="section-head"><h2>Origin evidence</h2><span class="count">{{plural .Counts.Origins "cited observation" "cited observations"}}</span></div>
         {{if .Thread.OriginObservations}}
         <ol class="origin-list">
           {{range .Thread.OriginObservations}}
           <li>
             <div class="origin-head">
               <a class="mono" href="/observations/{{.ID}}">{{shortID .ID}}</a>
-              <span class="tag">{{world .World}}</span>
-              <span class="tag">{{trust .Trust}}</span>
+              <span class="origin-source">Harness-recorded observation · {{world .World}}</span>
               <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time>
             </div>
             <p>{{.Content}}</p>
@@ -38,95 +112,179 @@
         <p class="empty">No origin observations are recorded for this question.</p>
         {{end}}
         {{if .Thread.MissingOriginIDs}}
-        <p class="warning">Cited but unavailable: {{join .Thread.MissingOriginIDs ", "}}. The observatory does not fabricate missing records.</p>
+        <p class="warning">Cited but not available in this snapshot: {{join .Thread.MissingOriginIDs ", "}}.</p>
         {{end}}
       </section>
 
+      {{if .Thread.Theories}}
       <section class="section">
-        <div class="section-head"><h2>Hypothesis</h2><span class="count">{{len .Thread.Theories}} theories</span></div>
-        {{if .Thread.Theories}}
+        <div class="section-head"><h2>Hypotheses</h2><span class="count">{{plural .Counts.Theories "theory" "theories"}}</span></div>
         <ul class="record-list">
           {{range .Thread.Theories}}
           <li>
-            <p class="entry-kicker">Theory v{{.Version}} · confidence {{if .Confidence}}{{numP (derefFloat .Confidence) 2}}{{else}}unrecorded{{end}}</p>
+            <p class="entry-kicker">
+              <span class="entry-type">Model-authored hypothesis</span>
+              <span>v{{.Version}}</span>
+              <span>confidence {{if .Confidence}}{{numP (derefFloat .Confidence) 2}}{{else}}unrecorded{{end}}</span>
+            </p>
             <h3><a href="/theories/{{.ID}}">{{.Statement}}</a></h3>
             {{with .Mechanism}}<p>{{.}}</p>{{end}}
           </li>
           {{end}}
         </ul>
-        {{else}}
-        <p class="empty">No theory has been registered. The first session ended with an open formal question, not a hypothesis.</p>
-        {{end}}
       </section>
+      {{end}}
 
+      {{if .Predictions}}
       <section class="section">
-        <div class="section-head"><h2>Predictions and results</h2><span class="count">{{len .Thread.Predictions}} predictions</span></div>
-        {{if .Thread.Predictions}}
-        <table class="data-table">
-          <thead><tr><th>Prediction</th><th>Expected</th><th>Resolved</th><th>Error</th></tr></thead>
+        <div class="section-head"><h2>Predictions and results</h2><span class="count">{{plural .Counts.Predictions "prediction" "predictions"}}</span></div>
+        <table class="data-table prediction-table">
+          <thead><tr><th>Prediction</th><th>Expected</th><th>Basis</th><th>Resolution</th><th>Error</th></tr></thead>
           <tbody>
-            {{range .Thread.Predictions}}
+            {{range .Predictions}}{{$p := .}}
             <tr>
-              <td class="mono">{{shortID .ID}}</td>
-              <td><code>{{jsonPretty .Expected}}</code></td>
-              <td>{{if .Resolved}}yes{{else}}no{{end}}</td>
-              <td>{{if .ErrorValue}}{{num .ErrorValue}}{{else}}—{{end}}</td>
+              <td>
+                <span class="mono prediction-id">{{shortID .ID}}</span>
+                <span class="prediction-target">{{.Target}}</span>
+                {{if .Heldout}}<span class="entry-auth">held out</span>{{end}}
+              </td>
+              <td>{{.Expected}}{{with .Tolerance}} <span class="entry-auth">{{.}}</span>{{end}}</td>
+              <td>{{if .Preregistered}}preregistered{{else}}exploratory{{end}}{{with .ExperimentIDs}}<span class="entry-meta">{{range .}} <a href="/laboratory/experiments/{{.}}">{{shortID .}}</a>{{end}}</span>{{end}}</td>
+              <td>
+                {{.Resolution}}
+                {{with .ResolvedByKind}}<span class="entry-meta">by {{.}}{{with $p.ResolvedByHref}} <a href="{{.}}">{{shortID $p.ResolvedByID}}</a>{{else}}{{with $p.ResolvedByID}} <span class="mono">{{shortID .}}</span>{{end}}{{end}}</span>{{end}}
+                {{with .ResolvedSessionID}}<span class="entry-meta">session <a href="/sessions/{{.}}">{{shortID .}}</a></span>{{end}}
+              </td>
+              <td>{{.Error}}</td>
             </tr>
             {{end}}
           </tbody>
         </table>
-        {{else}}
-        <p class="empty">No predictions registered. The open question has no pre-registered prediction yet.</p>
+      </section>
+      {{end}}
+
+      {{if .Experiments}}
+      <section class="section">
+        <div class="section-head"><h2>Experiments and runs</h2><span class="count">{{plural .Counts.Experiments "experiment" "experiments"}}</span></div>
+        {{range .Experiments}}
+        <article class="record-note">
+          <p class="entry-kicker">
+            <span class="entry-type">Harness-run experiment</span>
+            <span>{{humanize .Experiment.Mode}}</span>
+            <span>{{status .Experiment.Status}}</span>
+            <time datetime="{{.Experiment.CreatedAt}}">{{timeShort .Experiment.CreatedAt}}</time>
+          </p>
+          <h3><a href="/laboratory/experiments/{{.Experiment.ID}}">{{.Experiment.Title}}</a></h3>
+          {{with .Experiment.Conclusion}}
+          <p class="record-conclusion"><span class="entry-outcome-label">Model-authored conclusion</span> {{.}}</p>
+          {{end}}
+          {{if .Runs}}
+          <table class="data-table compact run-table">
+            <thead><tr><th>Run</th><th>Status</th><th>Exit</th><th>Seed</th><th>Wall time</th><th>Metrics</th></tr></thead>
+            <tbody>
+              {{range .Runs}}
+              <tr>
+                <td class="mono">{{shortID .ID}}</td>
+                <td>{{.Status}}</td>
+                <td>{{.ExitCode}}</td>
+                <td>{{.Seed}}</td>
+                <td>{{.Wall}}</td>
+                <td>{{with jsonPairs .Metrics}}<details class="inline-details"><summary>metrics</summary>{{template "jsonpairs" .}}</details>{{else}}—{{end}}</td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+          {{end}}
+        </article>
         {{end}}
       </section>
+      {{end}}
 
+      {{if .Notes}}
       <section class="section">
-        <div class="section-head"><h2>Experiments</h2><span class="count">{{len .Thread.Experiments}} experiments</span></div>
-        {{if .Thread.Experiments}}
+        <div class="section-head"><h2>Research notes</h2><a class="quiet-link" href="/journal?type=note">All notes →</a></div>
+        {{range .Notes}}
+        <article class="record-note">
+          <p class="entry-kicker">
+            <span class="entry-type">Model-authored note</span>
+            <time datetime="{{.Note.CreatedAt}}">{{timeShort .Note.CreatedAt}}</time>
+          </p>
+          <h3><a href="/notes/{{.Note.ID}}">{{.Title}}</a></h3>
+          {{with .Excerpt}}<p>{{.}}</p>{{end}}
+        </article>
+        {{end}}
+      </section>
+      {{end}}
+
+      {{if .LinkedEpisodes}}
+      <section class="section">
+        <div class="section-head"><h2>Records tagged with this question</h2><span class="count">{{len .LinkedEpisodes}}</span></div>
+        <p class="section-note">These episodes carry this question's identifier in their recorded tags.</p>
+        {{range .LinkedEpisodes}}
+        <article class="record-note">
+          <p class="entry-kicker">
+            <span class="entry-type">{{if hasTag .Tags "harness-generated"}}Harness-generated episode{{else}}Model-authored episode{{end}}</span>
+            <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time>
+          </p>
+          <h3><a href="/episodes/{{.ID}}">{{.Title}}</a></h3>
+          <p>{{truncate .Summary 520}}</p>
+          {{with .Outcome}}<p class="record-conclusion"><span class="entry-outcome-label">Recorded outcome</span> {{.}}</p>{{end}}
+        </article>
+        {{end}}
+      </section>
+      {{end}}
+
+      {{if .SessionEpisodes}}
+      <section class="section">
+        <div class="section-head"><h2>Origin session record</h2>{{with .Session}}<a class="quiet-link" href="/sessions/{{.ID}}">Full session →</a>{{end}}</div>
+        {{if .SessionEpisodes}}
+        {{range .SessionEpisodes}}
+        <article class="record-note">
+          <p class="entry-kicker">
+            <span class="entry-type">{{if hasTag .Tags "harness-generated"}}Harness-generated episode{{else}}Model-authored episode{{end}}</span>
+            <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time>
+          </p>
+          <h3><a href="/episodes/{{.ID}}">{{.Title}}</a></h3>
+          <p>{{truncate .Summary 520}}</p>
+          {{with .Outcome}}<p class="record-conclusion"><span class="entry-outcome-label">Recorded outcome</span> {{.}}</p>{{end}}
+        </article>
+        {{end}}
+        {{end}}
+      </section>
+      {{end}}
+
+      {{if .Revisions}}
+      <section class="section">
+        <div class="section-head"><h2>Revisions</h2><span class="count">{{plural .Counts.Revisions "change" "changes"}}</span></div>
         <ul class="record-list">
-          {{range .Thread.Experiments}}
+          {{range .Revisions}}
           <li>
-            <p class="entry-kicker">{{kindLabel .Mode}} · {{status .Status}}</p>
-            <h3><a href="/laboratory/experiments/{{.ID}}">{{.Title}}</a></h3>
-            {{with .Conclusion}}<p>{{.}}</p>{{end}}
+            <p class="entry-kicker">
+              <span class="entry-type">Theory revision</span>
+              <span>v{{with .FromVersion}}{{.}}{{else}}?{{end}} → v{{with .ToVersion}}{{.}}{{else}}?{{end}}</span>
+              <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time>
+            </p>
+            <p>{{.Reason}}</p>
+            <p class="entry-meta"><a href="/theories/{{.TheoryID}}">{{shortID .TheoryID}}</a></p>
           </li>
           {{end}}
         </ul>
-        {{else}}
-        <p class="empty">No experiments have been recorded. A confirmatory experiment requires a pre-registered prediction and a frozen protocol; neither exists yet.</p>
-        {{end}}
       </section>
+      {{end}}
 
+      {{with .Conclusion}}
       <section class="section">
-        <div class="section-head"><h2>Session record</h2>{{with .Session}}<a class="quiet-link" href="/sessions/{{.ID}}">Full session →</a>{{end}}</div>
-        {{if .Episodes}}
-        {{range .Episodes}}
-        <article class="record-note">
-          <p class="entry-kicker">Episode · {{if hasTag .Tags "harness-generated"}}harness-generated{{else}}model-authored{{end}} · <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></p>
-          <h3><a href="/episodes/{{.ID}}">{{.Title}}</a></h3>
-          <p>{{truncate .Summary 520}}</p>
-          {{with .Outcome}}<p class="entry-meta">Outcome: {{.}}</p>{{end}}
-        </article>
-        {{end}}
-        {{else}}
-        <p class="empty">No episode is attached to this session.</p>
-        {{end}}
-
-        {{if .Notes}}
-        <h3 class="subhead">Research notes</h3>
-        {{range .Notes}}
-        <article class="record-note">
-          <p class="entry-kicker">Model-authored note · <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></p>
-          <p><a href="/notes/{{.ID}}">{{firstLine .Text}}</a></p>
-        </article>
-        {{end}}
-        {{end}}
+        <div class="section-head"><h2>Experiment conclusion</h2><span class="count">model-authored</span></div>
+        <p class="record-conclusion"><span class="entry-outcome-label">{{if .ModelAuthored}}Model-authored conclusion{{else}}Harness-generated conclusion{{end}}</span> {{.Text}}</p>
+        <p class="entry-meta">Recorded in <a href="/laboratory/experiments/{{.ExperimentID}}">{{.Title}}</a> · <time datetime="{{.Date}}">{{dateShort .Date}}</time></p>
       </section>
+      {{end}}
 
-      {{if .NextStep}}
+      {{with .NextStep}}
       <section class="section">
-        <div class="section-head"><h2>Next recorded step</h2><span class="tag">{{if .NextStepModel}}model-authored{{else}}harness-generated{{end}}</span></div>
-        <blockquote class="next-step">{{.NextStep}}</blockquote>
+        <div class="section-head"><h2>Recorded next step</h2><span class="count">{{if .ModelAuthored}}model-authored{{else}}harness-generated{{end}}</span></div>
+        <blockquote class="next-step">{{.Text}}</blockquote>
+        <p class="entry-meta">Recorded in <a href="/episodes/{{.EpisodeID}}">{{.EpisodeTitle}}</a> · <time datetime="{{.Date}}">{{dateShort .Date}}</time>. A historical note from that episode.</p>
       </section>
       {{end}}
 
@@ -135,34 +293,18 @@
     <aside class="dossier-rail" aria-label="Investigation metadata">
       <p class="eyebrow">Question ledger</p>
       <dl class="ledger">
-        <div><dt>Status</dt><dd>{{status $q.Status}}</dd></div>
+        <div><dt>Status</dt><dd>{{.StatusLabel}}</dd></div>
         <div><dt>Kind</dt><dd>{{kindLabel $q.Kind}}</dd></div>
         {{with $q.Scope}}<div><dt>Scope</dt><dd>{{.}}</dd></div>{{end}}
         {{with $q.EstimatedCost}}<div><dt>Estimated cost</dt><dd>{{num (derefFloat .)}}</dd></div>{{end}}
-        <div><dt>Theories</dt><dd>{{count .Thread.Counts "theories"}}</dd></div>
-        <div><dt>Predictions</dt><dd>{{count .Thread.Counts "predictions"}}</dd></div>
-        <div><dt>Experiments</dt><dd>{{count .Thread.Counts "experiments"}}</dd></div>
-        <div><dt>Children</dt><dd>{{count .Thread.Counts "children"}}</dd></div>
+        <div><dt>Origin evidence</dt><dd>{{.Counts.Origins}}</dd></div>
+        <div><dt>Hypotheses</dt><dd>{{.Counts.Theories}}</dd></div>
+        <div><dt>Predictions</dt><dd>{{.Counts.Predictions}}</dd></div>
+        <div><dt>Experiments</dt><dd>{{.Counts.Experiments}}</dd></div>
+        <div><dt>Revisions</dt><dd>{{.Counts.Revisions}}</dd></div>
+        <div><dt>Children</dt><dd>{{.Counts.Children}}</dd></div>
+        <div><dt>Opened</dt><dd><time datetime="{{$q.CreatedAt}}">{{dateShort $q.CreatedAt}}</time></dd></div>
       </dl>
-
-      {{with $q.MeasurableOutcome}}
-      <details class="rail-details" open>
-        <summary>Measurable outcome</summary>
-        <p>{{.}}</p>
-      </details>
-      {{end}}
-      {{with $q.Falsification}}
-      <details class="rail-details">
-        <summary>Falsification condition</summary>
-        <p>{{.}}</p>
-      </details>
-      {{end}}
-      {{with $q.RequiredEvidence}}
-      <details class="rail-details">
-        <summary>Required evidence</summary>
-        <p>{{.}}</p>
-      </details>
-      {{end}}
 
       {{if .Thread.Children}}
       <div class="rail-block">
@@ -171,15 +313,15 @@
       </div>
       {{end}}
 
-      <p class="rail-note">Recorded by the harness. Model-authored notes are labeled; the observatory does not upgrade them to findings.</p>
+      <p class="rail-note">Question text and hypotheses are model-authored. Observations, predictions and experiment runs are harness records.</p>
     </aside>
   </div>
 
-  {{if .Chart}}
+  {{if .HasChart}}
   <section class="section chart-section">
     <div class="section-head"><h2>Recorded probe draws</h2><a class="quiet-link" href="/observations?world=synthetic&action=probe">All field notes →</a></div>
     {{.Chart}}
-    <p class="figure-note">This figure shows every recorded synthetic probe draw from Gochu's sessions, not only the five observations cited as origins. It draws raw observations; no fitted surface is implied.</p>
+    <p class="figure-note">Every recorded synthetic probe draw from Gochu's sessions, including draws beyond the cited origins. Each point is one observation.</p>
   </section>
   {{end}}
 </main>
