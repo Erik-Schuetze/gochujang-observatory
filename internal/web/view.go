@@ -153,7 +153,7 @@ func FreshnessWith(meta cache.Meta, sync *gochu.Sync) FreshnessView {
 	}
 	f.Class = "replica"
 	f.Label = "Replicated"
-	f.Detail = "Last successful sync " + f.SyncAge + " ago (" + f.LastSync + ")."
+	f.Detail = "Last successful sync " + f.SyncAge + " (" + f.LastSync + ")."
 	return f
 }
 
@@ -312,14 +312,14 @@ func buildReplicaOps(health *gochu.Health, current *gochu.Current, fresh Freshne
 	age := syncAgeLabel(sync)
 	if sync.Stale {
 		return OpsView{Code: "replication-stale", Label: "Replication stale",
-			Detail: "Last successful sync " + DateTime(sync.ReceivedAt) + " (" + age + " ago). " + activity + ".",
+			Detail: "Last successful sync " + DateTime(sync.ReceivedAt) + " (" + age + "). " + activity + ".",
 			Since:  sync.ReceivedAt}
 	}
 	label := "Replicated"
 	if sync.AgeSeconds >= 0 && sync.AgeSeconds < 120 {
 		label = "Recently synchronized"
 	}
-	detail := "Last successful sync " + age + " ago (" + DateTime(sync.ReceivedAt) + "). " + activity + "."
+	detail := "Last successful sync " + age + " (" + DateTime(sync.ReceivedAt) + "). " + activity + "."
 	if fresh.IsCached {
 		detail = "The in-cluster API is unreachable; showing cached data. " + detail
 	}

@@ -302,16 +302,33 @@ func (s *Store) Begin(m *Manifest, id *Identity) (map[string]any, *reqError) {
 
 	now := s.now().UTC()
 	existing := s.state.Generations[id.GenerationID]
+	if existing != nil && existing.ManifestSHA256 != id.ManifestSHA256 {
+		return nil, &reqError{Status: 409, Code: "sequence_conflict",
+			Message: "generation id already exists with a different manifest"}
+	}
+	if s.state.SourceID != "" && s.state.SourceID != m.SourceID {
+		return nil, &reqError{Status: 409, Code: "source_mismatch",
+			Message: "source_id differs from the receiver's active source; human intervention required"}
+	}
+	// The active generation is the only duplicate that is accepted by id.
+	if existing != nil && existing.State == StateActive && existing.GenerationID == s.state.CurrentGenerationID {
+		return s.progressLocked(existing, true, "active"), nil
+	}
+	// Ordering is authoritative: a retained but superseded generation is stale,
+	// not a resumable duplicate.
+	if m.Sequence < s.state.CurrentSequence {
+		return nil, &reqError{Status: 409, Code: "stale_generation",
+			Message: fmt.Sprintf("sequence %d is older than the active sequence %d", m.Sequence, s.state.CurrentSequence),
+			Extra: map[string]any{
+				"current_sequence":      s.state.CurrentSequence,
+				"current_generation_id": s.state.CurrentGenerationID,
+			}}
+	}
 	if existing != nil {
-		if existing.ManifestSHA256 != id.ManifestSHA256 {
-			return nil, &reqError{Status: 409, Code: "sequence_conflict",
-				Message: "generation id already exists with a different manifest"}
-		}
 		switch existing.State {
-		case StateActive:
-			return s.progressLocked(existing, true, "active"), nil
-		case StateSuperseded:
-			return s.progressLocked(existing, true, "superseded"), nil
+		case StateSuperseded, StateActive:
+			return nil, &reqError{Status: 409, Code: "state_conflict",
+				Message: "generation is no longer current"}
 		case StateFailed:
 			existing.State = StatePending
 			existing.LastError = ""
@@ -324,19 +341,6 @@ func (s *Store) Begin(m *Manifest, id *Identity) (map[string]any, *reqError) {
 			return nil, &reqError{Status: 503, Code: "storage_unavailable", Message: err.Error()}
 		}
 		return s.progressLocked(existing, false, existing.State), nil
-	}
-
-	if s.state.SourceID != "" && s.state.SourceID != m.SourceID {
-		return nil, &reqError{Status: 409, Code: "source_mismatch",
-			Message: "source_id differs from the receiver's active source; human intervention required"}
-	}
-	if m.Sequence < s.state.CurrentSequence {
-		return nil, &reqError{Status: 409, Code: "stale_generation",
-			Message: fmt.Sprintf("sequence %d is older than the active sequence %d", m.Sequence, s.state.CurrentSequence),
-			Extra: map[string]any{
-				"current_sequence":      s.state.CurrentSequence,
-				"current_generation_id": s.state.CurrentGenerationID,
-			}}
 	}
 	if m.Sequence == s.state.CurrentSequence && id.GenerationID != s.state.CurrentGenerationID {
 		return nil, &reqError{Status: 409, Code: "sequence_conflict",
