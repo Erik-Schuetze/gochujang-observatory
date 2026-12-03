@@ -1,0 +1,14 @@
+/* lab.css — workshop experiments, artifacts and ad-hoc runs.
+   Owner: workshop feature. */
+
+/* -------------------------------------------------------------- laboratory */
+.lab-question { border-left: 3px solid var(--accent); padding: .6rem .9rem; background: var(--accent-wash); max-width: 78ch; }
+.empty-state { border: 1px solid var(--rule-strong); background: var(--paper-raised); padding: 1.2rem 1.4rem; max-width: 74ch; }
+.empty-state p { margin: 0 0 .6rem; }
+.empty-state p:last-child { margin-bottom: 0; }
+.adhoc-run { border-top: 1px solid var(--rule); padding: 1rem 0 1.2rem; }
+.adhoc-run h3 { margin: .2rem 0 .4rem; }
+.artifact-figure { margin: 0 0 1.5rem; border: 1px solid var(--rule-strong); background: var(--paper-raised); padding: .8rem; box-shadow: 6px 6px 0 var(--shadow-block); }
+.artifact-figure img { width: 100%; }
+.artifact-figure figcaption { margin-top: .6rem; font-size: .8rem; color: var(--ink-faint); }
+.artifact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; border: 1px solid var(--rule); padding: 1rem; background: var(--paper-raised); }

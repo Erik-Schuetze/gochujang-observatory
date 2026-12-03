@@ -7,6 +7,27 @@ import (
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
 )
 
+type ActivityPage struct {
+	Base
+	Steps      []gochu.Step
+	Sessions   map[string]gochu.Session
+	SessionID  string
+	Kind       string
+	Status     string
+	Offset     int
+	Limit      int
+	HasMore    bool
+	PrevOffset int
+	NextOffset int
+}
+
+type ActivityDetailPage struct {
+	Base
+	Step    gochu.Step
+	Detail  gochu.StepDetail
+	Session *gochu.Session
+}
+
 func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := s.reqCtx(r)
 	defer cancel()
