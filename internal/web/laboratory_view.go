@@ -20,21 +20,40 @@ import (
 
 // ------------------------------------------------------------- laboratory view
 
+// The editorial-notebook and editorial-workshop branches each shaped these
+// shared view types to their own pages. The merged type is their union:
+// workshop pages read Conclusion/HasConclusion, Run and Prediction/Summary,
+// while dossier pages read the pre-formatted run and prediction fields.
 type ExperimentView struct {
 	Experiment    gochu.Experiment
 	Conclusion    string
 	HasConclusion bool
+	Runs          []RunView
 }
 
 type RunView struct {
 	Run           gochu.ExperimentRun
 	ExperimentID  string
 	ExperimentRef string
+	ID            string
+	Status        string
+	ExitCode      string
+	Seed          string
+	Wall          string
+	Metrics       json.RawMessage
 }
 
 type PredictionView struct {
 	Prediction gochu.Prediction
 	Summary    string
+	ID         string
+	Target     string
+	Expected   string
+	Tolerance  string
+	Resolution string
+	Error      string
+	Resolved   bool
+	Heldout    bool
 }
 
 // featuredExperiment picks the experiment the workshop should lead with. A
