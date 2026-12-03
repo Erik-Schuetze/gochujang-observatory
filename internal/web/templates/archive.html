@@ -3,91 +3,162 @@
   <header class="page-head">
     <p class="eyebrow">Archive</p>
     <h1>Archive</h1>
-    <p class="lede">Search Gochu's notes, observations, questions, episodes and theories. Search runs over the recorded text.</p>
+    <p class="lede">Search the complete record and browse raw sessions, observations, calibration measurements and retrieval history.</p>
     {{template "freshness" .Freshness}}
-    {{if not .Freshness.Source}}<p class="warning">The archive is unavailable: Gochu's API is unreachable and no cached records exist.</p>{{end}}
   </header>
 
   <form class="search-form" method="get" action="/archive" role="search">
     <label class="sr-only" for="q">Search the archive</label>
-    <input id="q" name="q" value="{{.Query}}" placeholder="search recorded text…" autocomplete="off">
+    <input id="q" name="q" value="{{.Query}}" placeholder="Search recorded text…" autocomplete="off">
     <label class="sr-only" for="kinds">Kinds</label>
     <select id="kinds" name="kinds">
-      <option value="">all kinds</option>
-      <option value="notes"{{if eq .Kinds "notes"}} selected{{end}}>notes</option>
-      <option value="observations"{{if eq .Kinds "observations"}} selected{{end}}>observations</option>
-      <option value="questions"{{if eq .Kinds "questions"}} selected{{end}}>questions</option>
-      <option value="episodes"{{if eq .Kinds "episodes"}} selected{{end}}>episodes</option>
-      <option value="theories"{{if eq .Kinds "theories"}} selected{{end}}>theories</option>
+      <option value="">All kinds</option>
+      <option value="notes"{{if eq .Kinds "notes"}} selected{{end}}>Notes</option>
+      <option value="observations"{{if eq .Kinds "observations"}} selected{{end}}>Observations</option>
+      <option value="questions"{{if eq .Kinds "questions"}} selected{{end}}>Questions</option>
+      <option value="episodes"{{if eq .Kinds "episodes"}} selected{{end}}>Episodes</option>
+      <option value="theories"{{if eq .Kinds "theories"}} selected{{end}}>Theories</option>
     </select>
     <button type="submit">Search</button>
   </form>
 
   {{if .Query}}
-  <section class="section">
+  <section class="section archive-search">
     <div class="section-head"><h2>Results</h2><span class="count">{{len .Results}}</span></div>
     {{if .SearchUnavailable}}
-    <p class="warning">Search is unavailable while Gochu's API is unreachable. The archive overview below may be cached.</p>
+    <p class="quiet-empty">Search is unavailable right now. The observatory will search again when Gochu's API is reachable.</p>
     {{else if .Results}}
     <ol class="search-results">
       {{range .Results}}
       <li>
         <p class="entry-kicker">{{.Kind}}{{with .Item.CreatedAt}} · <time datetime="{{.}}">{{dateShort .}}</time>{{end}}</p>
-        <h3>{{if .Href}}<a href="{{.Href}}">{{default .Item.Title (default .Item.ID .Item.MemoryKind)}}</a>{{else}}{{default .Item.Title .Item.ID}}{{end}}</h3>
-        <p>{{snippet .Item.Snippet}}</p>
+        <h3>{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>
+        {{with .Item.Snippet}}<p>{{snippet .}}</p>{{end}}
       </li>
       {{end}}
     </ol>
     {{else}}
-    <p class="empty">No memory records match “{{.Query}}”. Search is lexical FTS5 over observations, questions, theories, episodes and notes.</p>
+    <p class="quiet-empty">No records match “{{.Query}}”.</p>
     {{end}}
   </section>
-  {{end}}
+  {{else}}
+  <section class="archive-stats" aria-label="Archive size">
+    {{range .Stats}}
+    <a class="archive-stat" href="{{.Href}}"><span class="archive-stat-count">{{.Count}}</span><span class="archive-stat-label">{{.Label}}</span></a>
+    {{end}}
+  </section>
 
-  <div class="two-col">
-    <section class="section">
-      <div class="section-head"><h2>Recent notes</h2><a class="quiet-link" href="/journal?type=note">All notes →</a></div>
+  <section class="section">
+    <div class="section-head"><h2>Sessions</h2><span class="count">{{len .Sessions}}</span></div>
+    {{if .SessionGroups}}
+      {{range .SessionGroups}}
+      <details class="archive-group">
+        <summary><span class="archive-group-label">{{.Label}}</span><span class="count">{{len .Sessions}}</span></summary>
+        {{with .Hint}}<p class="small">{{.}}</p>{{end}}
+        <table class="data-table compact">
+          <thead><tr><th>Session</th><th>Started</th><th>Status</th><th>Provenance</th></tr></thead>
+          <tbody>
+            {{range .Sessions}}
+            <tr>
+              <td><a href="/sessions/{{.ID}}">{{with .Summary}}{{firstLine .}}{{else}}Session {{shortID .ID}}{{end}}</a></td>
+              <td><time datetime="{{.StartedAt}}">{{dateShort .StartedAt}}</time></td>
+              <td>{{status .Status}}</td>
+              <td>{{provenance .Provenance}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </details>
+      {{end}}
+    {{else}}
+    <p class="quiet-empty">No sessions are recorded.</p>
+    {{end}}
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>Observations</h2><span class="count">{{len .Observations}}</span></div>
+    {{if .ObservationGroups}}
+      {{range .ObservationGroups}}
+      <details class="archive-group">
+        <summary><span class="archive-group-label">{{.Label}}</span><span class="count">{{len .Items}}</span></summary>
+        {{with .Hint}}<p class="small">{{.}}</p>{{end}}
+        <table class="data-table compact">
+          <thead><tr><th>Recorded</th><th>Observation</th><th>Action</th><th>Trust</th></tr></thead>
+          <tbody>
+            {{range .Items}}
+            <tr>
+              <td><time datetime="{{.Obs.CreatedAt}}">{{dateShort .Obs.CreatedAt}}</time></td>
+              <td><a href="/observations/{{.Obs.ID}}">{{.Headline}}</a></td>
+              <td>{{default .Obs.Action "—"}}</td>
+              <td>{{trust .Obs.Trust}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </details>
+      {{end}}
+    {{else}}
+    <p class="quiet-empty">No observations are recorded.</p>
+    {{end}}
+  </section>
+
+  <section class="section">
+    <details class="archive-group">
+      <summary><span class="archive-group-label">Recent notes</span><span class="count">{{len .Notes}}</span></summary>
       {{if .Notes}}
       <ul class="record-list">
         {{range .Notes}}
-        <li><p class="entry-kicker">Model-authored · <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></p><p><a href="/notes/{{.ID}}">{{firstLine .Text}}</a></p></li>
+        <li>
+          <p class="entry-kicker">Model-authored · <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></p>
+          <p><a href="/notes/{{.ID}}">{{firstLine .Text}}</a></p>
+        </li>
         {{end}}
       </ul>
-      {{else}}<p class="empty">No notes recorded.</p>{{end}}
-    </section>
-
-    <section class="section">
-      <div class="section-head"><h2>Memory overview</h2></div>
-      {{with .Memory}}
-      <dl class="ledger">
-        {{range $k, $v := .Counts}}<div><dt>{{humanize $k}}</dt><dd>{{$v}}</dd></div>{{end}}
-        {{range $k, $v := .EvidenceBalance}}<div><dt>{{trust $k}}</dt><dd>{{$v}}</dd></div>{{end}}
-      </dl>
-      {{else}}<p class="empty">Memory overview unavailable.</p>{{end}}
-    </section>
-  </div>
+      {{else}}
+      <p class="quiet-empty">No notes are recorded.</p>
+      {{end}}
+    </details>
+  </section>
 
   <section class="section">
-    <div class="section-head"><h2>Reusable skills</h2><span class="count">{{if .Skills}}{{len .Skills.Items}}{{else}}0{{end}}</span></div>
+    <details class="archive-group">
+      <summary><span class="archive-group-label">Memory retrieval log</span><span class="count">{{len .Retrieval}}</span></summary>
+      {{if .Retrieval}}
+      <table class="data-table compact">
+        <thead><tr><th>Query</th><th>Results</th><th>Used</th><th>Helped</th><th>Time</th></tr></thead>
+        <tbody>
+          {{range .Retrieval}}
+          <tr><td>{{.Query}}</td><td>{{len .ResultIDs}}</td><td>{{if .Used}}yes{{else}}no{{end}}</td><td>{{if .Helped}}yes{{else}}no{{end}}</td><td><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td></tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{else}}
+      <p class="quiet-empty">No retrieval history is recorded.</p>
+      {{end}}
+    </details>
+  </section>
+
+  <details class="technical-details archive-technical">
+    <summary>Technical and operational records</summary>
+    {{with .Memory}}
+    <h3 class="subhead">Memory counts</h3>
+    <dl class="ledger">
+      {{range $k, $v := .Counts}}<div><dt>{{humanize $k}}</dt><dd>{{$v}}</dd></div>{{end}}
+      {{range $k, $v := .EvidenceBalance}}<div><dt>{{trust $k}}</dt><dd>{{$v}}</dd></div>{{end}}
+    </dl>
+    {{else}}
+    <p class="quiet-empty">Memory counts are unavailable.</p>
+    {{end}}
+
+    <h3 class="subhead">Reusable skills</h3>
     {{if and .Skills .Skills.Available .Skills.Items}}
     <ul class="plain-list">{{range .Skills.Items}}<li>{{.Name}} <span class="small">{{byteCount .Size}}</span></li>{{end}}</ul>
     {{else}}
-    <p class="empty">The skills directory is empty. The API lists files only; it does not execute skills.</p>
+    <p class="quiet-empty">No skills are registered.</p>
     {{end}}
-  </section>
 
-  <section class="section">
-    <div class="section-head"><h2>Memory retrieval log</h2><span class="count">{{len .Retrieval}}</span></div>
-    {{if .Retrieval}}
-    <table class="data-table compact">
-      <thead><tr><th>Query</th><th>Results</th><th>Used</th><th>Helped</th><th>Time</th></tr></thead>
-      <tbody>
-        {{range .Retrieval}}
-        <tr><td>{{.Query}}</td><td>{{len .ResultIDs}}</td><td>{{if .Used}}yes{{else}}no{{end}}</td><td>{{if .Helped}}yes{{else}}no{{end}}</td><td><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td></tr>
-        {{end}}
-      </tbody>
-    </table>
-    {{else}}<p class="empty">No retrieval history recorded.</p>{{end}}
-  </section>
+    <p class="archive-raw-links"><a class="quiet-link" href="/activity">Raw step trace →</a> <a class="quiet-link" href="/status">Operational status →</a></p>
+  </details>
+  {{end}}
 </main>
 {{template "footer" .}}{{end}}

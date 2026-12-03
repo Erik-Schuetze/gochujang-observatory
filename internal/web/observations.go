@@ -1,12 +1,10 @@
 package web
 
 import (
-	"html/template"
 	"net/http"
 	"strconv"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/chart"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
 	"golang.org/x/sync/errgroup"
 )
@@ -22,7 +20,7 @@ type ObservationFilter struct {
 
 type ObservationsPage struct {
 	Base
-	Observations []gochu.Observation
+	Observations []ObservationView
 	Sessions     map[string]gochu.Session
 	Filter       ObservationFilter
 	Total        int
@@ -31,16 +29,19 @@ type ObservationsPage struct {
 	HasMore      bool
 	PrevOffset   int
 	NextOffset   int
-	Chart        template.HTML
-	Evidence     map[string]int
+	WorldFacets  []Facet
+	TrustFacets  []Facet
+	WorldOptions []FilterOption
+	TrustOptions []FilterOption
+	AllCount     int
 }
 
 type ObservationPage struct {
 	Base
-	Observation gochu.Observation
-	Session     *gochu.Session
-	Features    []Pair
-	Params      []Pair
+	View     ObservationView
+	Session  *gochu.Session
+	Features []Pair
+	Params   []Pair
 }
 
 func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
@@ -69,9 +70,7 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	filter := ObservationFilter{World: q.Get("world"), Trust: q.Get("trust"), Session: q.Get("session_id"), Action: q.Get("action")}
 	filtered := make([]gochu.Observation, 0, len(all))
-	evidence := map[string]int{}
 	for _, o := range all {
-		evidence[o.Trust]++
 		if filter.World != "" && o.World != filter.World {
 			continue
 		}
@@ -99,13 +98,40 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 	if end > len(filtered) {
 		end = len(filtered)
 	}
-	points, series := probePoints(all)
 
-	base := s.base(r, "/observations", "Field notes — gochu.", "Gochu's recorded observations, with trust, features, parameters and evidence provenance.")
+	views := make([]ObservationView, 0, end-offset)
+	for _, o := range filtered[offset:end] {
+		views = append(views, newObservationView(o))
+	}
+	worldFacets, trustFacets := observationFacets(all)
+	worldValues := make([]string, len(worldFacets))
+	for i, f := range worldFacets {
+		worldValues[i] = f.Value
+		target := f.Value
+		if target == filter.World {
+			target = ""
+		}
+		f.Href = observationsHref(target, filter.Trust, filter.Session, filter.Action)
+		f.Active = f.Value == filter.World
+		worldFacets[i] = f
+	}
+	trustValues := make([]string, len(trustFacets))
+	for i, f := range trustFacets {
+		trustValues[i] = f.Value
+		target := f.Value
+		if target == filter.Trust {
+			target = ""
+		}
+		f.Href = observationsHref(filter.World, target, filter.Session, filter.Action)
+		f.Active = f.Value == filter.Trust
+		trustFacets[i] = f
+	}
+
+	base := s.base(r, "/observations", "Field notes — gochu.", "Recorded observations by world and trust, with parameters and provenance.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "observations", ObservationsPage{
 		Base:         base,
-		Observations: filtered[offset:end],
+		Observations: views,
 		Sessions:     sessions,
 		Filter:       filter,
 		Total:        len(filtered),
@@ -114,8 +140,11 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 		HasMore:      end < len(filtered),
 		PrevOffset:   max(0, offset-limit),
 		NextOffset:   end,
-		Chart:        chart.ProbeFigure(points, series),
-		Evidence:     evidence,
+		WorldFacets:  worldFacets,
+		TrustFacets:  trustFacets,
+		WorldOptions: filterOptions(worldValues, filter.World, WorldLabel),
+		TrustOptions: filterOptions(trustValues, filter.Trust, TrustLabel),
+		AllCount:     len(all),
 	})
 }
 
@@ -142,13 +171,14 @@ func (s *Server) observation(w http.ResponseWriter, r *http.Request) {
 			session = &v
 		}
 	}
-	base := s.base(r, "/observations/"+id, "Observation "+shortID(id)+" — gochu.", truncatePlain(obs.Content, 155))
+	view := newObservationView(obs)
+	base := s.base(r, "/observations/"+id, "Field note — gochu.", view.Headline)
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "observation", ObservationPage{
-		Base:        base,
-		Observation: obs,
-		Session:     session,
-		Features:    gochuPairs(obs.Features),
-		Params:      gochuPairs(obs.Params),
+		Base:     base,
+		View:     view,
+		Session:  session,
+		Features: gochuPairs(obs.Features),
+		Params:   gochuPairs(obs.Params),
 	})
 }

@@ -1,14 +1,14 @@
 {{define "activity_detail"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap record-page">
   <header class="page-head">
-    <p class="eyebrow">Raw step {{.Step.N}} · {{.Step.Phase}} · {{.Step.Kind}} · {{.Step.Status}}</p>
+    <p class="eyebrow">Raw step {{.Step.N}} · {{.Step.Phase}} · {{.Step.Kind}} · {{status .Step.Status}}</p>
     <h1>Step {{.Step.N}}</h1>
-    <p class="lede">A harness-recorded execution step. Tool arguments may be Gochu's words; results are harness records. Model text is not a verified fact.</p>
+    <p class="lede">A raw harness step. Tool arguments may be Gochu's words; results are harness records.</p>
     {{template "freshness" .Freshness}}
   </header>
 
   {{if .Detail.IsModelText}}
-  <p class="warning"><span class="tag">Model output</span> Everything below in the model section is assistant text or a truncated reasoning excerpt recorded by the harness. It is not a harness fact.</p>
+  <p class="reading-note"><span class="tag">Model output</span> Assistant text and reasoning excerpts recorded by the harness. Read them as model output, separate from harness measurements.</p>
   {{end}}
 
   <div class="record-grid">
@@ -56,12 +56,12 @@
         <div><dt>Session</dt><dd><a href="/sessions/{{.Step.SessionID}}">{{shortID .Step.SessionID}}</a></dd></div>
         <div><dt>Phase</dt><dd>{{.Step.Phase}}</dd></div>
         <div><dt>Kind</dt><dd>{{.Step.Kind}}</dd></div>
-        <div><dt>Status</dt><dd>{{.Step.Status}}</dd></div>
+        <div><dt>Status</dt><dd>{{status .Step.Status}}</dd></div>
         <div><dt>Recorded</dt><dd><time datetime="{{.Step.CreatedAt}}">{{dateTime .Step.CreatedAt}}</time></dd></div>
         <div><dt>Model text</dt><dd>{{if .Detail.IsModelText}}yes{{else}}no{{end}}</dd></div>
       </dl>
       <p><a class="quiet-link" href="/activity?session_id={{queryEscape .Step.SessionID}}">Session activity →</a></p>
-      <p class="rail-note">The observatory never executes recorded code or HTML. Values are displayed as escaped text.</p>
+      <p class="rail-note">Recorded values are displayed as escaped text.</p>
     </aside>
   </div>
 </main>

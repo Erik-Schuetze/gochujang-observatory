@@ -1,47 +1,92 @@
 {{define "artifact"}}{{template "head" .}}{{template "masthead" .}}
-<main id="main" class="wrap record-page">
+<main id="main" class="wrap record-page artifact-page">
   <header class="page-head">
-    <p class="eyebrow">Artifact · {{.Artifact.Kind}}</p>
-    <h1>{{.Artifact.Name}}</h1>
-    <p class="lede">A registered artifact from Gochu's laboratory. The observatory proxies bytes by artifact ID and never executes generated HTML or SVG in this page.</p>
+    <p class="eyebrow">Artifact · {{humanize .View.Artifact.Kind}}</p>
+    <h1>{{.View.Artifact.Name}}</h1>
+    <p class="lede">{{.View.Summary}} registered in Gochu's workshop.</p>
     {{template "freshness" .Freshness}}
   </header>
 
   <div class="record-grid">
     <div>
-      {{if .Artifact.Retrievable}}
-        {{if and .Artifact.File.Inline (hasPrefix .Artifact.File.ContentType "image/")}}
+      {{if eq .View.Class "unavailable"}}
+        <p class="quiet-empty">This artifact's bytes are not available. Its registration metadata is preserved below.</p>
+      {{else if eq .View.Class "image"}}
         <figure class="artifact-figure">
-          <img src="/laboratory/artifacts/{{.Artifact.ID}}/content" alt="{{.Artifact.Name}}" loading="lazy">
-          <figcaption><span class="fig-label">Artifact</span> {{.Artifact.Name}}</figcaption>
+          <img src="/laboratory/artifacts/{{.View.Artifact.ID}}/content" alt="{{.View.Artifact.Name}}" loading="lazy">
+          <figcaption><span class="fig-label">Artifact</span> {{.View.Artifact.Name}}</figcaption>
         </figure>
-        {{else}}
-        <div class="artifact-actions">
-          <a class="button" href="/laboratory/artifacts/{{.Artifact.ID}}/content">Open content</a>
-          <span class="small">{{.Artifact.File.ContentType}} · {{byteCount .Artifact.File.SizeOnDisk}}</span>
+      {{else if eq .View.Class "binary"}}
+        <div class="artifact-download">
+          <p><strong>{{.View.Artifact.Name}}</strong></p>
+          <p class="small">{{.View.Summary}} · {{default .View.ContentType "unknown type"}} · {{byteCount .View.Bytes}}</p>
+          <p><a class="button" href="/laboratory/artifacts/{{.View.Artifact.ID}}/content">Download file</a></p>
+          <p class="small">The file is served by artifact ID and downloaded rather than rendered.</p>
         </div>
-        <p class="small">Active content (HTML, SVG, JavaScript, XML) is forced to download as an attachment; it is never rendered in the observatory's origin.</p>
+      {{else if .View.ContentError}}
+        <p class="quiet-empty">The artifact bytes could not be read from the API. Registration metadata is shown below.</p>
+      {{else if eq .View.Class "markdown"}}
+        <article class="prose artifact-essay">{{.View.Rendered}}</article>
+      {{else if eq .View.Class "code"}}
+        <div class="artifact-code">{{.View.Rendered}}</div>
+      {{else if eq .View.Class "json"}}
+        {{if .View.Table}}
+        <div class="artifact-table-wrap">
+          <table class="data-table compact artifact-table">
+            <thead><tr>{{range .View.Table.Headers}}<th>{{.}}</th>{{end}}</tr></thead>
+            <tbody>{{range .View.Table.Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody>
+          </table>
+        </div>
+        {{if .View.Table.Truncated}}<p class="small">Preview limited to the first records and fields.</p>{{end}}
+        {{else}}
+        <pre class="artifact-text">{{.View.Text}}</pre>
+        {{end}}
+      {{else if eq .View.Class "csv"}}
+        {{if .View.Table}}
+        <div class="artifact-table-wrap">
+          <table class="data-table compact artifact-table">
+            <thead><tr>{{range .View.Table.Headers}}<th>{{.}}</th>{{end}}</tr></thead>
+            <tbody>{{range .View.Table.Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody>
+          </table>
+        </div>
+        {{if .View.Table.Truncated}}<p class="small">Preview limited to the first rows and columns.</p>{{end}}
+        {{else}}
+        <pre class="artifact-text">{{.View.Text}}</pre>
         {{end}}
       {{else}}
-      <p class="warning">This artifact's bytes are not retrievable. Metadata is preserved; nothing is fabricated to replace it.</p>
+        <pre class="artifact-text">{{.View.Text}}</pre>
       {{end}}
 
-      {{with jsonPairs .Artifact.Manifest}}
-      <section class="section"><div class="section-head"><h2>Manifest</h2></div>{{template "jsonpairs" .}}</section>
+      {{if .View.Truncated}}
+      <p class="artifact-more"><a class="quiet-link" href="/laboratory/artifacts/{{.View.Artifact.ID}}/content">Open the full content →</a></p>
+      {{else if and .View.Artifact.Retrievable (ne .View.Class "image") (ne .View.Class "binary")}}
+      <p class="artifact-more"><a class="quiet-link" href="/laboratory/artifacts/{{.View.Artifact.ID}}/content">Open the original content →</a></p>
+      {{end}}
+
+      {{with jsonPairs .View.Artifact.Manifest}}
+      <details class="technical-details">
+        <summary>Registration manifest</summary>
+        {{template "jsonpairs" .}}
+      </details>
       {{end}}
     </div>
 
     <aside class="record-rail">
       <p class="eyebrow">Artifact ledger</p>
       <dl class="ledger">
-        <div><dt>Kind</dt><dd>{{.Artifact.Kind}}</dd></div>
-        <div><dt>Retrievable</dt><dd>{{if .Artifact.Retrievable}}yes{{else}}no{{end}}</dd></div>
-        {{with .Artifact.Size}}<div><dt>Recorded size</dt><dd>{{byteCount (derefInt64 .)}}</dd></div>{{end}}
-        {{with .Artifact.Hash}}<div><dt>SHA-256</dt><dd class="mono hash">{{.}}</dd></div>{{end}}
-        {{with .Artifact.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
-        <div><dt>Recorded</dt><dd><time datetime="{{.Artifact.CreatedAt}}">{{dateTime .Artifact.CreatedAt}}</time></dd></div>
+        <div><dt>Kind</dt><dd>{{humanize .View.Artifact.Kind}}</dd></div>
+        <div><dt>Content type</dt><dd class="mono">{{default .View.ContentType "unknown"}}</dd></div>
+        <div><dt>Size</dt><dd>{{if .View.Bytes}}{{byteCount .View.Bytes}}{{else}}—{{end}}</dd></div>
+        <div><dt>Retrievable</dt><dd>{{if .View.Artifact.Retrievable}}yes{{else}}no{{end}}</dd></div>
+        {{with .View.Artifact.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        <div><dt>Recorded</dt><dd><time datetime="{{.View.Artifact.CreatedAt}}">{{dateTime .View.Artifact.CreatedAt}}</time></dd></div>
+        {{with .View.Artifact.File.ModifiedAt}}<div><dt>File modified</dt><dd><time datetime="{{.}}">{{dateTime .}}</time></dd></div>{{end}}
       </dl>
-      <p class="rail-note">The recorded hash is the value at registration; the API does not re-hash the file on read.</p>
+      {{with .View.Artifact.Hash}}
+      <p class="eyebrow">SHA-256</p>
+      <p class="mono hash">{{.}}</p>
+      {{end}}
+      <p class="rail-note">The recorded hash is the file's value at registration. The observatory reads the file through the artifact endpoint and never executes recorded code.</p>
     </aside>
   </div>
 </main>
