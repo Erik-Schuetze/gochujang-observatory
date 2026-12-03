@@ -358,11 +358,12 @@ func (o SessionQuery) Values() url.Values {
 
 type ActivityQuery struct {
 	ListOptions
-	SessionID string
-	Phase     string
-	Kind      string
-	Status    string
-	N         int
+	SessionID   string
+	Phase       string
+	Kind        string
+	Status      string
+	N           int
+	IncludeMock *bool
 }
 
 func (o ActivityQuery) Values() url.Values {
@@ -375,18 +376,25 @@ func (o ActivityQuery) Values() url.Values {
 	if o.N > 0 {
 		q.Set("n", strconv.Itoa(o.N))
 	}
+	setBool(q, "include_mock", o.IncludeMock)
 	return q
 }
 
 type ObservationQuery struct {
 	ListOptions
-	SessionID string
-	World     string
-	Action    string
-	Trust     string
-	Source    string
-	Heldout   *bool
-	Q         string
+	SessionID        string
+	World            string
+	Action           string
+	Trust            string
+	Source           string
+	RequestedURL     string
+	FinalURL         string
+	Domain           string
+	Provenance       string
+	Heldout          *bool
+	IncludeMock      *bool
+	IncludeSynthetic *bool
+	Q                string
 }
 
 func (o ObservationQuery) Values() url.Values {
@@ -397,7 +405,13 @@ func (o ObservationQuery) Values() url.Values {
 	set(q, "action", o.Action)
 	set(q, "trust", o.Trust)
 	set(q, "source", o.Source)
+	set(q, "requested_url", o.RequestedURL)
+	set(q, "final_url", o.FinalURL)
+	set(q, "domain", o.Domain)
+	set(q, "provenance", o.Provenance)
 	setBool(q, "heldout", o.Heldout)
+	setBool(q, "include_mock", o.IncludeMock)
+	setBool(q, "include_synthetic", o.IncludeSynthetic)
 	set(q, "q", o.Q)
 	return q
 }
@@ -409,6 +423,7 @@ type QuestionQuery struct {
 	Status      string
 	ParentID    string
 	MissionLink string
+	IncludeMock *bool
 	Q           string
 }
 
@@ -420,6 +435,7 @@ func (o QuestionQuery) Values() url.Values {
 	set(q, "status", o.Status)
 	set(q, "parent_id", o.ParentID)
 	set(q, "mission_link", o.MissionLink)
+	setBool(q, "include_mock", o.IncludeMock)
 	set(q, "q", o.Q)
 	return q
 }
@@ -448,12 +464,13 @@ func (o TheoryQuery) Values() url.Values {
 
 type PredictionQuery struct {
 	ListOptions
-	SessionID  string
-	TheoryID   string
-	QuestionID string
-	ErrorKind  string
-	Resolved   *bool
-	Heldout    *bool
+	SessionID   string
+	TheoryID    string
+	QuestionID  string
+	ErrorKind   string
+	Resolved    *bool
+	Heldout     *bool
+	IncludeMock *bool
 }
 
 func (o PredictionQuery) Values() url.Values {
@@ -465,6 +482,7 @@ func (o PredictionQuery) Values() url.Values {
 	set(q, "error_kind", o.ErrorKind)
 	setBool(q, "resolved", o.Resolved)
 	setBool(q, "heldout", o.Heldout)
+	setBool(q, "include_mock", o.IncludeMock)
 	return q
 }
 
@@ -506,6 +524,7 @@ type ExperimentQuery struct {
 	PredictionID string
 	Mode         string
 	Status       string
+	IncludeMock  *bool
 }
 
 func (o ExperimentQuery) Values() url.Values {
@@ -517,6 +536,7 @@ func (o ExperimentQuery) Values() url.Values {
 	set(q, "prediction_id", o.PredictionID)
 	set(q, "mode", o.Mode)
 	set(q, "status", o.Status)
+	setBool(q, "include_mock", o.IncludeMock)
 	return q
 }
 
@@ -527,6 +547,7 @@ type RunQuery struct {
 	ExitCode     *int
 	Seed         *int64
 	IntentKey    string
+	IncludeMock  *bool
 }
 
 func (o RunQuery) Values() url.Values {
@@ -541,15 +562,17 @@ func (o RunQuery) Values() url.Values {
 		q.Set("seed", strconv.FormatInt(*o.Seed, 10))
 	}
 	set(q, "intent_key", o.IntentKey)
+	setBool(q, "include_mock", o.IncludeMock)
 	return q
 }
 
 type EpisodeQuery struct {
 	ListOptions
-	SessionID string
-	Outcome   string
-	Tag       string
-	Q         string
+	SessionID   string
+	Outcome     string
+	Tag         string
+	IncludeMock *bool
+	Q           string
 }
 
 func (o EpisodeQuery) Values() url.Values {
@@ -558,29 +581,33 @@ func (o EpisodeQuery) Values() url.Values {
 	set(q, "session_id", o.SessionID)
 	set(q, "outcome", o.Outcome)
 	set(q, "tag", o.Tag)
+	setBool(q, "include_mock", o.IncludeMock)
 	set(q, "q", o.Q)
 	return q
 }
 
 type NoteQuery struct {
 	ListOptions
-	SessionID string
-	Q         string
+	SessionID   string
+	IncludeMock *bool
+	Q           string
 }
 
 func (o NoteQuery) Values() url.Values {
 	q := url.Values{}
 	o.values(q)
 	set(q, "session_id", o.SessionID)
+	setBool(q, "include_mock", o.IncludeMock)
 	set(q, "q", o.Q)
 	return q
 }
 
 type ArtifactQuery struct {
 	ListOptions
-	SessionID string
-	Kind      string
-	Name      string
+	SessionID   string
+	Kind        string
+	Name        string
+	IncludeMock *bool
 }
 
 func (o ArtifactQuery) Values() url.Values {
@@ -589,6 +616,33 @@ func (o ArtifactQuery) Values() url.Values {
 	set(q, "session_id", o.SessionID)
 	set(q, "kind", o.Kind)
 	set(q, "name", o.Name)
+	setBool(q, "include_mock", o.IncludeMock)
+	return q
+}
+
+// SourceQuery scopes the /v1/sources aggregation. The flags are explicit so
+// archival callers can restore mock and synthetic observations.
+type SourceQuery struct {
+	IncludeMock      bool
+	IncludeSynthetic bool
+	Raw              bool
+	Limit            int
+}
+
+func (o SourceQuery) Values() url.Values {
+	q := url.Values{}
+	if o.IncludeMock {
+		q.Set("include_mock", "true")
+	}
+	if o.IncludeSynthetic {
+		q.Set("include_synthetic", "true")
+	}
+	if o.Raw {
+		q.Set("raw", "true")
+	}
+	if o.Limit > 0 {
+		q.Set("limit", strconv.Itoa(o.Limit))
+	}
 	return q
 }
 
@@ -668,6 +722,13 @@ func (c *Client) Threads(ctx context.Context, o ListOptions) (Page[ThreadSummary
 	q := url.Values{}
 	o.values(q)
 	return getList[ThreadSummary](c, ctx, "threads", q)
+}
+
+// Sources fetches the read-only observation-provenance aggregate. An older API
+// that does not serve the endpoint returns 404; callers treat that as dormant.
+func (c *Client) Sources(ctx context.Context, o SourceQuery) (SourceBreakdown, error) {
+	var v SourceBreakdown
+	return v, c.getJSON(ctx, "sources", o.Values(), &v)
 }
 
 func (c *Client) Theories(ctx context.Context, o TheoryQuery) (Page[Theory], error) {

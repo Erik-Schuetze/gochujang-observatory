@@ -33,33 +33,35 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	var questions []gochu.Question
 	var obs []gochu.Observation
 	var activity []gochu.Step
+	includeMock := true
+	includeSynthetic := true
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		if v, _, err := s.loadEpisodes(gctx, gochu.EpisodeQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}}); err == nil {
+		if v, _, err := s.loadEpisodes(gctx, gochu.EpisodeQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
 			episodes = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadNotes(gctx, gochu.NoteQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}}); err == nil {
+		if v, _, err := s.loadNotes(gctx, gochu.NoteQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
 			notes = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadQuestions(gctx, gochu.QuestionQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}}); err == nil {
+		if v, _, err := s.loadQuestions(gctx, gochu.QuestionQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
 			questions = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 500}}); err == nil {
+		if v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 500}, IncludeMock: &includeMock, IncludeSynthetic: &includeSynthetic}); err == nil {
 			obs = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadActivity(gctx, gochu.ActivityQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 20, Order: "desc"}}); err == nil {
+		if v, _, err := s.loadActivity(gctx, gochu.ActivityQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 20, Order: "desc"}, IncludeMock: &includeMock}); err == nil {
 			activity = v.Items
 		}
 		return nil

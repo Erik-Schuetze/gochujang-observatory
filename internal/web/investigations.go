@@ -173,7 +173,7 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 
 	experimentViews := make([]ExperimentView, 0, len(thread.Experiments))
 	for _, exp := range thread.Experiments {
-		experimentViews = append(experimentViews, ExperimentView{Experiment: exp, Runs: runViews(runs[exp.ID])})
+		experimentViews = append(experimentViews, newExperimentView(exp, runs[exp.ID]))
 	}
 
 	points, series := probePoints(allObs)
@@ -185,30 +185,47 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 		mock = strings.EqualFold(session.Provenance, "mock")
 	}
 
+	timeline := lifecycleEvents(thread)
+	conclusions := conclusionEvents(thread)
+	var latestConclusion *ConclusionEventView
+	var earlierConclusions []ConclusionEventView
+	if len(conclusions) > 0 {
+		latest := conclusions[0]
+		latestConclusion = &latest
+		if len(conclusions) > 1 {
+			earlierConclusions = conclusions[1:]
+		}
+	}
+
 	base := s.base(r, "/investigations/"+id, truncatePlain(thread.Question.Text, 70)+" — gochu.", truncatePlain(thread.Question.Text, 155))
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "investigation", InvestigationPage{
-		Base:            base,
-		Thread:          thread,
-		Question:        thread.Question,
-		Session:         session,
-		SessionEpisodes: sessionEpisodes,
-		LinkedEpisodes:  linked,
-		Notes:           noteViews(notes),
-		Experiments:     experimentViews,
-		Predictions:     predictionViews(thread.Predictions),
-		Revisions:       thread.Revisions,
-		Calibration:     calibration,
-		Mock:            mock,
-		StatusKey:       investigationStatusKey(thread.Question.Status),
-		StatusLabel:     investigationStatusLabel(thread.Question.Status),
-		Counts:          countsFromThread(thread),
-		StatusNote:      statusNote(thread.Question, linked),
-		NextStep:        nextStepView(allEpisodes),
-		Conclusion:      conclusionView(thread.Experiments),
-		Chart:           figure,
-		HasChart:        figure != "",
-		OriginEmpty:     len(thread.OriginObservations) == 0,
+		Base:                 base,
+		Thread:               thread,
+		Question:             thread.Question,
+		Session:              session,
+		SessionEpisodes:      sessionEpisodes,
+		LinkedEpisodes:       linked,
+		Notes:                noteViews(notes),
+		Experiments:          experimentViews,
+		Predictions:          newPredictionViews(thread.Predictions),
+		Revisions:            thread.Revisions,
+		Calibration:          calibration,
+		Mock:                 mock,
+		StatusKey:            investigationStatusKey(thread.Question.Status),
+		StatusLabel:          investigationStatusLabel(thread.Question.Status),
+		Counts:               countsFromThread(thread),
+		StatusNote:           statusNote(thread.Question, linked),
+		NextStep:             nextStepView(allEpisodes),
+		Conclusion:           conclusionView(thread.Experiments),
+		Chart:                figure,
+		HasChart:             figure != "",
+		OriginEmpty:          len(thread.OriginObservations) == 0,
+		Timeline:             timeline,
+		HasTimeline:          len(timeline) > 0,
+		LatestConclusion:     latestConclusion,
+		EarlierConclusions:   earlierConclusions,
+		ConclusionStatusNote: conclusionStatusNote(thread.Question, latestConclusion),
 	})
 }
 
