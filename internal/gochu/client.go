@@ -233,6 +233,27 @@ func (c *Client) Status(ctx context.Context) (StatusEnvelope, error) {
 	return v, c.getJSON(ctx, "status", nil, &v)
 }
 
+// Sync fetches the additive standalone replication metadata. The API may
+// return the object directly or wrapped in {"object":"sync","sync":{...}};
+// both shapes are accepted. Live-mode APIs may not serve the endpoint at all.
+func (c *Client) Sync(ctx context.Context) (Sync, error) {
+	var raw json.RawMessage
+	if err := c.getJSON(ctx, "sync", nil, &raw); err != nil {
+		return Sync{}, err
+	}
+	var wrapper struct {
+		Sync *Sync `json:"sync"`
+	}
+	if err := json.Unmarshal(raw, &wrapper); err == nil && wrapper.Sync != nil {
+		return *wrapper.Sync, nil
+	}
+	var v Sync
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return Sync{}, fmt.Errorf("gochu api: malformed sync response: %w", err)
+	}
+	return v, nil
+}
+
 func (c *Client) Current(ctx context.Context) (Current, error) {
 	var v Current
 	return v, c.getJSON(ctx, "current", nil, &v)

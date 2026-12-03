@@ -2,34 +2,106 @@
 
 ## Threat model
 
-Assets: the Gochu API bearer token; canonical research records; Gochu-generated artifacts; the cluster namespace; the public site's integrity.
+Assets: the ingest write token; the API read token; canonical research records;
+Gochu-generated artifacts; the cluster namespace; the public site's integrity;
+the durable research volume.
 
-Adversaries: a network attacker on the public path; a malicious or compromised artifact; untrusted model-authored text; a crafted request to the observatory; an accidental misconfiguration.
+Adversaries: a network attacker on the public path; a malicious or compromised
+artifact; untrusted model-authored text; a crafted request to the observatory or
+the ingestion endpoint; a malicious publisher credential; an accidental
+misconfiguration.
 
-Out of scope for v1: remote operational controls (none exist), user accounts/login (the site is public by explicit decision), and multi-tenant isolation.
+Out of scope for v1: remote operational controls (none exist), user accounts on
+the observatory (the site is public by explicit decision), and multi-tenant
+isolation.
 
 ## Boundaries
 
-- Gochu remains on the workstation. The observatory is a separate process in k3s and talks only to the read-only `/v1` API.
-- No SQLite, workspace mount, SSH, shell, scheduler or model calls from the observatory.
-- The API token is an environment value from a Kubernetes Secret. It is never templated, logged, cached, placed in URLs or sent to the browser.
-- No write/control endpoints exist. Search is GET-only. Artifact content is GET/HEAD by opaque ID.
+- Gochu remains on the workstation. The canonical writable SQLite database never
+  leaves it; the cluster receives a validated, sanitized snapshot with
+  `journal_mode=DELETE`.
+- The observatory is a separate process in k3s and talks only to the in-cluster
+  read-only `/v1` API. It has no database, workspace mount, SSH, shell,
+  scheduler or model calls.
+- `gochu-api` is a replica-only read path. It opens a pinned generation with
+  `mode=ro&immutable=1`, mounts `/data` read-only, and can restart independently
+  of ingestion.
+- `gochu-ingest` is the only write surface. It is authenticated, rate-limited by
+  the ingress path's narrow scope, and cannot modify an active generation.
+- The cluster never initiates a connection into `192.168.1.0/24`. NetworkPolicy
+  has no LAN egress rule; publication is workstation→Caddy over HTTPS.
 
-## Startup and configuration
+## Tokens
 
-- `GOCHU_API_URL` is a fixed, validated base: http/https, no userinfo/query/fragment, path ends in `/v1`.
-- A non-loopback base URL without `GOCHU_API_TOKEN` is a startup error (fail closed).
-- Tokens must be at least 16 characters; the API's generated tokens are 32 random bytes.
-- Redirects are not followed; proxy environment variables are ignored; request bodies are capped (8 MiB JSON, 50 MiB artifacts).
+- Two independent 32-byte random tokens:
+  - `GOCHU_INGEST_TOKEN` (`gochu-ingest-secrets`) — publisher → ingestion.
+  - `GOCHU_API_TOKEN` (`gochu-api-read-secrets`) — observatory → replica API.
+- Neither token is accepted in the other role.
+- Tokens live only in Kubernetes Secrets, the process environment, and the
+  workstation file `~/.config/gochu/publish.env` (mode 0600, outside every
+  repository). They are never templated, logged, cached, placed in URLs or sent
+  to the browser.
+- The observatory fails closed if a non-loopback API URL has no token; the
+  receiver refuses to start without a token of at least 32 characters.
+- Token comparison uses constant-time comparison. Rotation requires updating the
+  Secret, restarting the affected Deployment, and updating the workstation file.
 
-## Rendering untrusted content
+## Ingestion validation
+
+`gochu-ingest` (see `internal/ingest`) enforces, in order:
+
+- bearer authentication on every data endpoint (health exempt for probes);
+- bounded bodies: manifest 8 MiB, artifact 100 MiB, generation 1 GiB;
+- manifest envelope: format/protocol/format versions, schema ≤ 1, RFC 3339
+  timestamps, `src-` 32-hex source id, positive sequence;
+- canonical manifest core (`ensure_ascii=False, sort_keys=True,
+  separators=(",",":")` equivalent), recomputed `manifest_sha256` and
+  `g-<sequence>-<hash16>`; a mismatch is `422`;
+- fixed relative paths (`snapshot/gochu.db`, `status/status.json`), no user
+  path traverses the filesystem; generation ids and artifact addresses are
+  regex-validated;
+- exact size and SHA-256 of the snapshot, status and every non-missing artifact;
+- read-only SQLite validation: `PRAGMA integrity_check == ok`,
+  `journal_mode == delete`, required tables, `schema_migrations max ==
+  schema_version`, manifest row counts;
+- no symlinks or irregular files anywhere under a generation; no path escape;
+- ordering: stale sequence, source mismatch and sequence conflict are rejected
+  with `409`; a same-id replay is idempotent;
+- atomic activation: `rename` the fully validated staging directory, then write
+  `current.json` via temp → fsync → rename → directory fsync. A failure leaves
+  the previous generation active.
+- retention: active + 4 predecessors; unreferenced blobs and stale staging are
+  collected; the active generation and its referenced blobs are never removed.
+
+Uploads stream to unique temp files, are hashed while written, and are renamed
+into place only on success. An interrupted upload leaves no partial blob and
+cannot replace an active generation.
+
+## Replica read path
+
+- `gochu-api` mounts the research volume read-only (`readOnly: true`) and opens
+  SQLite with `mode=ro&immutable=1` plus `PRAGMA query_only=ON`.
+- A request reads `current.json` once and pins that generation for its lifetime;
+  superseded generations are retained long enough that an in-flight request
+  cannot observe a mix.
+- Artifact resolution is by content hash (`^[a-f0-9]{64}$`); the recorded path is
+  metadata only and is never used for filesystem access.
+- The API applies the status sanitizer again at serve time as defence in depth.
+
+## Rendering untrusted content (frontend)
 
 - `html/template` auto-escapes all view data.
-- Markdown uses goldmark with raw HTML rendered as inert, escaped text (not executed), followed by a strict bluemonday policy.
-- Allowed elements are a small reading set; raw images, iframes, scripts, styles and event handlers are removed.
-- Links allow `http`, `https`, `mailto` and relative URLs; `javascript:`, `data:`, `file:` and protocol-relative links are rejected; external links get `nofollow`.
-- Model text, tool arguments, stdout/stderr and raw JSON are rendered as escaped `<pre>` with length caps. They are never executed.
-- Only `internal/markdown` may construct `template.HTML`, and only after sanitization. Templates never mark record text as trusted.
+- Markdown uses goldmark with raw HTML rendered as inert, escaped text, followed
+  by a strict bluemonday policy.
+- Allowed elements are a small reading set; raw images, iframes, scripts, styles
+  and event handlers are removed.
+- Links allow `http`, `https`, `mailto` and relative URLs; `javascript:`,
+  `data:`, `file:` and protocol-relative links are rejected; external links get
+  `nofollow`.
+- Model text, tool arguments, stdout/stderr and raw JSON are escaped `<pre>` with
+  length caps. They are never executed.
+- Only `internal/markdown` may construct `template.HTML`, and only after
+  sanitization.
 
 ## HTTP headers
 
@@ -46,64 +118,88 @@ Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 Strict-Transport-Security: max-age=31536000; includeSubDomains   (behind TLS)
 ```
 
-No inline scripts/styles/event handlers; theme and live JS are external files. Fonts and assets are same-origin. No CDN, analytics or telemetry.
+The ingestion service sets `nosniff`, `no-store` and `no-referrer` on JSON
+responses. No inline scripts/styles/event handlers; fonts and assets are
+same-origin. No CDN, analytics or telemetry.
 
 ## Artifact handling
 
-- Only `/v1/artifacts/{id}/content` is proxied; caller-supplied paths do not exist.
-- The API has already confined the path to `api.artifact_roots`, refused symlinks and opened with `O_NOFOLLOW`; the observatory never touches the filesystem path.
-- The proxy independently:
-  - inlines only raster PNG/JPEG/GIF/WebP and plain text/JSON/Markdown/CSV/YAML;
-  - forces HTML/XHTML/SVG/JS/XML/WASM to `application/octet-stream` attachment;
-  - sets `nosniff`, a sandbox CSP and CORP;
-  - caps size at 50 MiB and streams;
-  - preserves ETag/Last-Modified and returns 304.
-- Artifact metadata is cached; artifact bytes are not persisted in v1. An offline artifact page shows metadata and “content unavailable,” never a fabricated file.
+- Only `/v1/artifacts/{id}/content` is proxied; caller-supplied paths do not
+  exist.
+- The replica API resolves the hash inside the pinned generation and refuses
+  non-hash names; the observatory never touches the filesystem path.
+- The proxy independently inlines only raster PNG/JPEG/GIF/WebP and plain
+  text/JSON/Markdown/CSV/YAML; forces HTML/XHTML/SVG/JS/XML/WASM to
+  `application/octet-stream` attachment; sets `nosniff`, a sandbox CSP and CORP;
+  caps size at 50 MiB; preserves ETag/Last-Modified and returns 304.
+- Artifact bytes are not persisted by the observatory.
 
 ## Caching
 
-- Snapshots are normalized JSON, atomic temp+rename, mode 0600, under `/var/cache/gochu`.
+- Snapshots are normalized JSON, atomic temp+rename, mode 0600, under
+  `/var/cache/gochu` (a 64 MiB Longhorn RWO PVC), never on the research volume.
 - No tokens, cookies, raw upstream payloads or 4xx/5xx bodies are cached.
 - Cache keys are SHA-256 filenames; max 64 MiB / 500 files.
-- Cached views are labeled; stale status is never presented as current activity.
+- Cached views are labeled; stale replication and last-known state are never
+  presented as current activity.
 
 ## Rate limiting and abuse
 
-- Per-IP token bucket for `/api/live` and archive search (60/min, burst 12), with `X-Forwarded-For` trusted only because ingress is restricted to the Caddy namespace.
+- Per-IP token bucket for `/api/live` and archive search (60/min, burst 12),
+  with `X-Forwarded-For` trusted only because ingress is restricted to the Caddy
+  namespace.
 - Static assets are immutable and exempt.
-- Caddy has no rate-limit plugin; the app limiter is the control for these endpoints. Static-asset DoS is accepted for this personal site.
-- Request/response timeouts, bounded upstream concurrency and a 12s page budget.
+- Caddy caps ingestion request bodies at 1.5 GB; the receiver enforces its own
+  per-artifact and per-generation limits. The ingest host is not linked from the
+  site and is useless without the token.
+- Caddy has no rate-limit plugin; a token-authenticated publication path is low
+  volume. Static-asset DoS is accepted for this personal site.
 
 ## Logging
 
-- Structured logs: method, path (no query), status, bytes, duration, request ID.
-- Never tokens, cookies, passwords, request bodies, research text or upstream bodies.
-- Internal error details stay in server logs; public errors are generic and include a request ID.
+- Structured logs: method, path (no query), status, bytes, duration, request ID,
+  remote address.
+- Never tokens, cookies, passwords, request bodies, research text or upstream
+  bodies. Ingest logs generation ids, sequences and rejection codes only.
+- Internal error details stay in server logs; public errors are generic and
+  include a request ID.
 
 ## Kubernetes
 
-- Namespace PSA `restricted`, version `latest`.
-- `runAsNonRoot`/UID 65532, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, drop ALL capabilities.
-- `automountServiceAccountToken: false`; no RBAC.
-- Default-deny NetworkPolicy; ingress only from `web` (Caddy) and node CIDR for kubelet probes; egress only DNS and the Gochu API IP/port.
-- Resource requests/limits; one replica; cache PVC with prune protection.
+- Namespace PSA `restricted`, version `latest`, enforced.
+- All workloads: `runAsNonRoot`/UID 65532, `seccompProfile: RuntimeDefault`,
+  `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, drop ALL
+  capabilities, no mounted service-account token.
+- Default-deny NetworkPolicy; ingress only from Caddy (observatory and ingest)
+  and the node CIDR for probes; egress only DNS and observatory→API. No LAN
+  egress.
+- Resource requests/limits for all three Deployments; single replicas.
+- `imagePullSecrets: ghcr-secret` for the private API image; images pinned by
+  digest.
 - No Ingress, no cert-manager, no new MetalLB address.
+- Both PVCs carry `Prune=false,Delete=false`.
 
 ## Public exposure
 
-`gochu.erik-schuetze.dev` is public by explicit user authorization. The site is read-only, sanitized and has no controls. If privacy is desired later, add Caddy `basic_auth` or an app login as a separate, reviewed change; do not weaken the read-only boundary.
+`gochu.erik-schuetze.dev` is public by explicit user authorization. The site is
+read-only, sanitized and has no controls. `gochu-ingest.erik-schuetze.dev` is a
+token-authenticated write surface with no browser UI; it is not linked from the
+site. If privacy is desired later, add Caddy `basic_auth` to the observatory or
+an app login as a separate, reviewed change; do not weaken the read-only
+boundary.
 
 ## Supply chain
 
-- Vendored Go modules and `go.sum`.
-- Pinned base images/actions where practical; GHCR image pinned by digest in homecluster.
-- Fonts committed with OFL licenses and SHA-256 hashes.
-- CI runs `gofmt`, `go vet`, `go test -race`; a grep check for `database/sql`, SQLite, `os/exec` and SSH imports is recommended.
+- Vendored Go modules and `go.sum`. `modernc.org/sqlite` is pure Go, so the
+  receiver image stays static and distroless.
+- CI runs `gofmt`, `go vet`, `go test -race`, a boundary check that keeps the
+  frontend free of `database/sql`/`os/exec`/SSH, and builds both images.
+- Images are pinned by digest in homecluster.
 
 ## Verification
 
 ```sh
 go test -race ./...
 scripts/verify-headers.sh http://127.0.0.1:8090
-# Sentinel: grep rendered HTML/JS/logs for the token value; expect no matches.
+# Sentinel: grep rendered HTML/JS/logs for either token; expect no matches.
 ```

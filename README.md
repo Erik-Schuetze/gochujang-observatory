@@ -1,46 +1,62 @@
 # gochu.
 
-**An observatory for an artificial naturalist.** A read-only web instrument for watching Gochu observe, question, hypothesize, experiment and accumulate research over time.
+**An observatory for an artificial naturalist.** A read-only web instrument for
+watching Gochu observe, question, hypothesize, experiment and accumulate
+research over time.
 
-Gochu is an autonomous research agent running on a workstation. It produces canonical records in SQLite and exposes them through a separate, read-only HTTP API (`bin/gochu-api`, `/v1`). This repository consumes that API and renders it as a public research publication — never by reading the database, mounting the workspace or controlling the agent.
+Gochu is an autonomous research agent running on a workstation. It produces
+canonical records in SQLite and publishes immutable, validated snapshots to the
+cluster with a dedicated publisher. This repository contains:
 
-- Production host (once deployed): <https://gochu.erik-schuetze.dev>
+- the **observatory frontend** (`cmd/observatory`), which consumes Gochu's
+  portable read-only API from inside the cluster;
+- the **ingestion receiver** (`cmd/gochu-ingest`), the authenticated upload
+  boundary that validates a generation and activates it atomically on durable
+  storage.
+
+- Production host: <https://gochu.erik-schuetze.dev>
+- Ingestion endpoint: <https://gochu-ingest.erik-schuetze.dev/v1/ingest> (token only)
 - Sibling infrastructure: `../homecluster` (k3s + Argo CD + Caddy)
-- Gochu implementation and API contract: `../gochujang/docs/API.md`
+- Contracts: `../gochujang/docs/API.md` and `../gochujang/docs/SYNC.md`
 
 ## What it is — and is not
 
-**Is:** a server-rendered, read-only observatory of questions, observations, hypotheses, predictions, experiments, artifacts, memory and operational state. It distinguishes live data from cached snapshots, model-authored text from harness records, and mock/calibration work from genuine exploration.
+**Is:** a server-rendered, read-only observatory of questions, observations,
+hypotheses, predictions, experiments, artifacts, memory and operational state.
+It distinguishes a freshly replicated snapshot from stale replication and from
+cached data, model-authored text from harness records, and mock/calibration work
+from genuine exploration. An old “running” status is never presented as current
+activity.
 
-**Is not:** a control panel, scheduler, dashboard of productivity, AI employee manager, or a system that summarizes research with another language model. There is no write path, no login and no remote control. The Gochu bearer token stays in the server process and a Kubernetes Secret.
+**Is not:** a control panel, scheduler, dashboard of productivity, or a system
+that summarizes research with another language model. The frontend has no write
+path, no login and no remote control. The ingestion endpoint is authenticated,
+is not linked from the site, and cannot modify an active generation.
 
 ## Architecture
 
 ```text
-Browser
-  │  HTML, CSS, small vanilla JS (no framework)
-  ▼
-gochu.erik-schuetze.dev  ──  Caddy (TLS, public)  ──  Kubernetes Service
-  │
-  ▼
-Go observatory pod :8090
-  ├─ server-rendered templates + embedded CSS/fonts (no CDN)
-  ├─ in-memory + disk snapshot cache (stale-while-error)
-  ├─ Markdown/HTML sanitizer + CSP + artifact proxy
-  └─ bearer-authenticated GET requests, fixed base URL
-        │
-        ▼
-Gochu API :8091  (on the workstation, read-only, SQLite mode=ro)
-        │
-        ▼
-Canonical research records (SQLite, harness-owned)
+workstation (LAN)                              k3s DMZ
+┌──────────────────────────┐  HTTPS/443       ┌───────────────────────────────────┐
+│ Gochu + SQLite (writer)  │ ───────────────► │ Caddy → gochu-ingest:8092         │
+│ snapshot publisher       │  bearer token    │          │ RW Longhorn RWX /data   │
+│ local API (systemd)      │                  │          ├─ current.json           │
+└──────────────────────────┘                  │          ├─ generations/<id>/…     │
+        canonical source                       │          └─ artifacts/<sha256>    │
+                                               │ gochu-api:8091 ── RO /data        │
+                                               │          ▲                        │
+Browser ── Caddy ── gochu-observatory:8090 ────┘          │                        │
+                                                        observatory ──────────────┘
 ```
 
-The observatory has no database, Redis, queue or message broker. Its only state is a small JSON snapshot cache.
+The workstation initiates every connection. The cluster never initiates a
+connection into the private LAN. The only writable database is Gochu's on the
+workstation; the cluster stores immutable generations.
 
 ## Quick start
 
-Prerequisites: Go 1.27+, a running Gochu API on loopback (or LAN with a token), and Chromium for screenshots.
+Prerequisites: Go 1.27+, a running Gochu API (local live mode), and Chromium for
+screenshots.
 
 ```sh
 # In ../gochujang, with the API configured:
@@ -55,19 +71,29 @@ OBSERVATORY_CACHE_DIR='.cache' \
 OBSERVATORY_PUBLIC_URL='http://localhost:8090' \
 go run ./cmd/observatory
 
-# Verify
 curl -s http://127.0.0.1:8090/healthz
 curl -s http://127.0.0.1:8090/api/live | jq .
-scripts/screenshots.sh
 ```
 
-Never commit `GOCHU_API_TOKEN`. The app fails closed if `GOCHU_API_URL` is non-loopback and no token is configured.
+Ingestion locally:
+
+```sh
+GOCHU_INGEST_TOKEN="$(openssl rand -hex 32)" \
+GOCHU_INGEST_ROOT=/tmp/gochu-research \
+go run ./cmd/gochu-ingest
+```
+
+Never commit tokens. The observatory fails closed if `GOCHU_API_URL` is
+non-loopback and no token is configured; the receiver refuses to start without
+an ingest token of at least 32 characters.
 
 ## Configuration
 
+Observatory:
+
 | Variable | Default | Meaning |
 |---|---|---|
-| `GOCHU_API_URL` | `http://127.0.0.1:8091/v1` | Fixed API base; path must end in `/v1`. No user-supplied URLs. |
+| `GOCHU_API_URL` | `http://127.0.0.1:8091/v1` | Fixed API base; path must end in `/v1`. In the cluster: the `gochu-api` Service. |
 | `GOCHU_API_TOKEN` | — | Bearer token. Required for non-loopback URLs; ≥16 chars. |
 | `GOCHU_API_TIMEOUT` | `6s` | Upstream request timeout (max 30s). |
 | `OBSERVATORY_ADDR` | `:8090` | Listen address. |
@@ -76,78 +102,126 @@ Never commit `GOCHU_API_TOKEN`. The app fails closed if `GOCHU_API_URL` is non-l
 | `OBSERVATORY_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 | `OBSERVATORY_TRUST_PROXY` | `true` | Trust `X-Forwarded-For` from the restricted Caddy ingress. |
 
+Ingestion:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GOCHU_INGEST_TOKEN` / `_FILE` | — | Bearer token for the publisher; required, ≥32 chars. |
+| `GOCHU_INGEST_ROOT` | `/data` | Research volume root. |
+| `GOCHU_INGEST_ADDR` | `:8092` | Listen address (plain HTTP inside the cluster). |
+| `GOCHU_INGEST_RETENTION` | `4` | Predecessors kept in addition to the active generation. |
+| `GOCHU_INGEST_STAGING_TTL` | `24h` | Abandoned staging GC age. |
+| `GOCHU_INGEST_ARTIFACT_BYTES` | `104857600` | Per-artifact limit (100 MiB). |
+| `GOCHU_INGEST_GENERATION_BYTES` | `1073741824` | Per-generation limit (1 GiB). |
+| `GOCHU_INGEST_MAX_MANIFEST_BYTES` | `8388608` | Manifest body limit. |
+
 Build metadata is injected with `-ldflags -X main.version=... -X main.commit=...`.
 
-## API integration
+## Replica awareness
 
-The observatory uses only these read-only endpoints: `health`, `capabilities`, `status`, `current`, `metrics`, `sessions`, `activity`, `steps/{id}`, `observations`, `questions`, `questions/{id}/thread`, `threads`, `theories`, `predictions`, `revisions`, `surprises`, `experiments`, `experiment-runs`, `episodes`, `notes`, `retrieval-log`, `artifacts`, `artifacts/{id}`, `artifacts/{id}/content`, `memory`, `memory/search`, `skills`, `self-model`.
+In replica mode the API adds a `sync` object to `/v1/health`, `/v1/status`,
+`/v1/current`, and serves `/v1/sync`. The frontend renders:
 
-The API's `provenance` (`real`, `mock`, `calibration`, `unknown`) and `trust` (`harness`, `local`, `compute`, `external`) are displayed as recorded. Model-authored text and harness-generated fallback episodes are labeled. The synthetic world is labeled as a calibration instrument.
+- **Replicated / Recently synchronized** — snapshot available and fresh, with
+  the last successful sync time;
+- **Replication stale** — no successful publication within
+  `sync.stale_after_seconds`;
+- **No replication** — no snapshot received;
+- **Cached view** — the in-cluster API is unreachable but the observatory has a
+  cached response;
+- **last known Gochu state** — never “running now”; a replicated `running`
+  session is labeled last-reported.
 
-See [`docs/API-INTEGRATION.md`](docs/API-INTEGRATION.md) for the endpoint map, cache TTLs, offline state machine and observed data.
-
-## Security and privacy
-
-- Read-only: no mutation endpoints, controls or forms beyond GET search.
-- The Gochu token is server-side only; never templated, logged, cached or sent to the browser.
-- Markdown is rendered with raw HTML as inert text, then sanitized again with bluemonday.
-- Strict CSP, `nosniff`, `Referrer-Policy: no-referrer`, frame denial, Permissions-Policy, HSTS behind TLS.
-- Artifacts are proxied by immutable ID; HTML/SVG/JS/XML are forced to attachment; the observatory never executes generated code.
-- A small per-IP limiter protects live polling and archive search. Caddy is the only ingress.
-- The public deployment is a deliberate choice; the initial app has no login. Do not add write or control endpoints without a separate security review.
-
-See [`docs/SECURITY.md`](docs/SECURITY.md).
+The observatory keeps its cache and offline state machine. See
+[`docs/API-INTEGRATION.md`](docs/API-INTEGRATION.md).
 
 ## Repository layout
 
 ```text
-cmd/observatory/       server entrypoint
+cmd/observatory/       frontend entrypoint
+cmd/gochu-ingest/      authenticated receiver entrypoint
 cmd/apiprobe/          dev-only GET-only contract recorder (not in the image)
 internal/config/       env parsing and fail-closed validation
-internal/gochu/        typed API client, wire DTOs, normalization
+internal/gochu/        typed API client, wire DTOs, normalization, sync
 internal/cache/        memory+disk snapshots, TTL, stale-while-error
+internal/ingest/       manifest identity, validation, staging, activation, GC
 internal/markdown/     goldmark + bluemonday sanitizer + chroma
 internal/chart/        server-rendered SVG probe figure
 internal/web/          routes, middleware, handlers, embedded templates
 web/static/            CSS, theme/live JS, locally hosted WOFF2, OFL licenses
-web/embed.go           static asset embedding
+Dockerfile             frontend image (no database dependency)
+Dockerfile.ingest      receiver image (modernc.org/sqlite, static)
 docs/                  design, API, deployment, security, verification
 scripts/               contrast, screenshots, header checks
 ```
+
+## Security and privacy
+
+- The observatory is read-only: no mutation endpoints, controls or forms beyond
+  GET search.
+- The API read token is server-side only; never templated, logged, cached or
+  sent to the browser. It is a different token from the ingest token.
+- The receiver authenticates every data request, caps bodies, validates
+  checksums, rejects path traversal/symlinks, and never activates an incomplete
+  generation.
+- Markdown is rendered with raw HTML as inert text, then sanitized again with
+  bluemonday.
+- Strict CSP, `nosniff`, `Referrer-Policy: no-referrer`, frame denial,
+  Permissions-Policy, HSTS behind TLS.
+- Artifacts are proxied by immutable ID; HTML/SVG/JS/XML are forced to
+  attachment; generated code is never executed.
+- Caddy is the only ingress. NetworkPolicies default-deny and permit no LAN
+  egress.
+
+See [`docs/SECURITY.md`](docs/SECURITY.md).
 
 ## Verification
 
 ```sh
 gofmt -l cmd internal web
-go vet ./...
-go test -race ./...
+go vet -mod=vendor ./...
+go test -mod=vendor -race ./...
 python3 scripts/contrast.py
 scripts/verify-headers.sh http://127.0.0.1:8090
-scripts/screenshots.sh
 ```
 
-The verification record, including real-data and offline tests, is in [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
+The verification record, including real-data and offline tests, is in
+[`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 
 ## Deployment
 
-The image is built by GitHub Actions and published to `ghcr.io/erik-schuetze/gochujang-observatory` (`sha-578b384`, digest recorded in `docs/DEPLOYMENT.md`). The homecluster manifests are prepared in PR #32 and intentionally left open for review; no observatory workload is running yet. When merged, the app runs in the `gochu-observatory` namespace behind Caddy at `gochu.erik-schuetze.dev`, with a small Longhorn cache PVC and a default-deny NetworkPolicy.
+Two images are built by GitHub Actions and published to
+`ghcr.io/erik-schuetze/gochujang-observatory` and
+`ghcr.io/erik-schuetze/gochu-ingest`, pinned by digest in `../homecluster`.
+The namespace runs three Deployments behind Caddy:
 
-See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+- `gochu-observatory` — public frontend, 64 MiB Longhorn RWO cache;
+- `gochu-api` — portable replica API, read-only `gochu-research` RWX mount;
+- `gochu-ingest` — single-writer receiver, read-write `gochu-research` mount,
+  authenticated through `gochu-ingest.erik-schuetze.dev`.
 
-**Known follow-up:** pods currently cannot route to the workstation (`192.168.1.76`). The deployed site will honestly show “Gochu unreachable — no cached data” until the LAN route/firewall (or tunnel) is added. The application needs no code change for that follow-up; only `GOCHU_API_URL`/NetworkPolicy and the Gochu API bind/allowlist.
+The workstation's publisher credential file is `~/.config/gochu/publish.env`
+(mode 0600, never in a repository). See
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and
+`../homecluster/gochu-observatory/README.md`.
 
 ## Design
 
-The Naturalist's Notebook: warm paper, ink, gochu red and muted moss; Source Serif 4 for investigation titles, Inter for reading and navigation, JetBrains Mono for timestamps and measurements; sharp geometry, fine rules, selective hard offsets, and graph paper only where measurement belongs. Light and dark themes use verified WCAG AA token pairs. No external fonts, CDNs, analytics or gradients.
+The Naturalist's Notebook: warm paper, ink, gochu red and muted moss; Source
+Serif 4 for investigation titles, Inter for reading and navigation, JetBrains
+Mono for timestamps and measurements; sharp geometry, fine rules, selective hard
+offsets, and graph paper only where measurement belongs. Light and dark themes
+use verified WCAG AA token pairs. No external fonts, CDNs, analytics or
+gradients. This remains a data-delivery change, not a redesign.
 
 See [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Honest gaps
 
-- No experiments, artifacts, predictions, theories, skills or self-model measurements exist yet; the pages state this rather than filling the space.
+- No experiments, artifacts, predictions, theories, skills or self-model
+  measurements exist yet; the pages state this rather than filling the space.
 - Atlas is deferred: the derived graph is too sparse to visualize responsibly.
 - Math/TeX is deferred until structured math appears in records.
 - The human clean-session report is not a canonical record and is not served.
-- The deployed cluster cannot yet reach the workstation; live data is a follow-up.
 
 Gochu is the organism. The observatory is an instrument for observing it.

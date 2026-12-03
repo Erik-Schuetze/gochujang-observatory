@@ -97,7 +97,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	_ = g.Wait()
 
 	base := s.base(r, "/", "gochu. — an observatory for an artificial naturalist", "A read-only window into Gochu's ongoing research: questions, observations, experiments and artifacts.")
-	base.Freshness = Freshness(cmeta)
+	base.Freshness = s.freshness(ctx, cmeta)
 	base.Ops = BuildOps(health, &current, base.Freshness)
 
 	var status *gochu.StatusData
@@ -328,7 +328,7 @@ func (s *Server) journal(w http.ResponseWriter, r *http.Request) {
 	page := filtered[offset:end]
 
 	base := s.base(r, "/journal", "Journal — gochu.", "A chronological account of Gochu's exploration, assembled from canonical research records.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "journal", JournalPage{
 		Base:       base,
 		Entries:    page,
@@ -400,7 +400,7 @@ func (s *Server) investigations(w http.ResponseWriter, r *http.Request) {
 	})
 
 	base := s.base(r, "/investigations", "Investigations — gochu.", "Permanent pages for Gochu's research questions and the evidence attached to them.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "investigations", InvestigationListPage{Base: base, Threads: cards})
 }
 
@@ -473,7 +473,7 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 	points, series := probePoints(allObs)
 
 	base := s.base(r, "/investigations/"+id, truncatePlain(thread.Question.Text, 70)+" — gochu.", truncatePlain(thread.Question.Text, 155))
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "investigation", InvestigationPage{
 		Base:          base,
 		Thread:        thread,
@@ -557,7 +557,7 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 	points, series := probePoints(all)
 
 	base := s.base(r, "/observations", "Field notes — gochu.", "Gochu's recorded observations, with trust, features, parameters and evidence provenance.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "observations", ObservationsPage{
 		Base:         base,
 		Observations: filtered[offset:end],
@@ -598,7 +598,7 @@ func (s *Server) observation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	base := s.base(r, "/observations/"+id, "Observation "+shortID(id)+" — gochu.", truncatePlain(obs.Content, 155))
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "observation", ObservationPage{
 		Base:        base,
 		Observation: obs,
@@ -668,7 +668,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	_ = g.Wait()
 
 	base := s.base(r, "/sessions/"+id, "Session "+shortID(id)+" — gochu.", "A recorded Gochu session.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "session", SessionPage{Base: base, Session: sess, Episodes: episodes, Notes: notes, Questions: questions, Observations: obs, Activity: activity})
 }
 
@@ -705,7 +705,7 @@ func (s *Server) episode(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	base := s.base(r, "/episodes/"+id, ep.Title+" — gochu.", truncatePlain(ep.Summary, 155))
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "episode", EpisodePage{Base: base, Episode: ep, Session: session})
 }
 
@@ -747,7 +747,7 @@ func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 	sort.Slice(obs, func(i, j int) bool { return ParseTime(obs[i].CreatedAt).Before(ParseTime(obs[j].CreatedAt)) })
 
 	base := s.base(r, "/notes/"+id, "Research note — gochu.", "A model-authored research note recorded by the harness.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "note", NotePage{Base: base, Note: n, Session: session, Observations: obs})
 }
 
@@ -775,7 +775,7 @@ func (s *Server) theory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	base := s.base(r, "/theories/"+id, "Theory "+shortID(id)+" — gochu.", truncatePlain(t.Statement, 155))
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "theory", TheoryPage{Base: base, Theory: t, Question: q})
 }
 
@@ -860,7 +860,7 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	base := s.base(r, "/laboratory", "Laboratory — gochu.", "Gochu's frozen experiments, ad hoc tool runs, artifacts and pre-registered predictions.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "laboratory", LaboratoryPage{
 		Base:          base,
 		Experiments:   experiments,
@@ -907,7 +907,7 @@ func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	base := s.base(r, "/laboratory/experiments/"+id, exp.Title+" — gochu.", truncatePlain(exp.Title, 155))
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "experiment", ExperimentPage{Base: base, Experiment: exp, Runs: runs.Items, Artifacts: artifacts})
 }
 
@@ -929,7 +929,7 @@ func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := s.base(r, "/laboratory/artifacts/"+id, a.Name+" — gochu.", "A registered Gochu artifact.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "artifact", ArtifactPage{Base: base, Artifact: a})
 }
 
@@ -1011,7 +1011,7 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 	}
 
 	base := s.base(r, "/archive", "Archive — gochu.", "Searchable access to Gochu's accumulated notes, observations, questions, episodes and theories.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "archive", ArchivePage{
 		Base:              base,
 		Memory:            memory,
@@ -1061,7 +1061,7 @@ func (s *Server) selfModel(w http.ResponseWriter, r *http.Request) {
 		metrics = &v
 	}
 	base := s.base(r, "/self-model", "Self-model — gochu.", "Gochu's measured capabilities and limitations, distinguished from self-report.")
-	base.Freshness = Freshness(meta)
+	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "selfmodel", SelfModelPage{Base: base, Self: self, Metrics: metrics})
 }
 
@@ -1078,6 +1078,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	statusEnv, _, _ := s.loadStatus(ctx)
 	metrics, _, _ := s.loadMetrics(ctx)
 	caps, _, _ := s.loadCapabilities(ctx)
+	sync, _, _ := s.loadSync(ctx)
 
 	var statusData *gochu.StatusData
 	if statusEnv.Status != nil {
@@ -1086,9 +1087,9 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	base := s.base(r, "/status", "Status — gochu.", "Operational state, API health, cache and runtime details. Secondary to the research record.")
-	base.Freshness = Freshness(hmeta)
+	base.Freshness = s.freshness(ctx, hmeta)
 	if herr != nil && hmeta.Source == "" {
-		base.Freshness = Freshness(cache.Meta{Err: herr})
+		base.Freshness = s.freshness(ctx, cache.Meta{Err: herr})
 	}
 	lastErr := ""
 	if herr != nil {
@@ -1101,6 +1102,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		StatusData:      statusData,
 		Metrics:         &metrics,
 		Capabilities:    &caps,
+		Sync:            sync,
 		Cache:           s.store.Stats(),
 		UpstreamLatency: latency,
 		LastError:       lastErr,

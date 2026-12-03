@@ -252,8 +252,10 @@ mark { background: var(--accent-wash); color: var(--ink); padding: 0 .1em; }
   font-family: var(--mono); font-size: .68rem; letter-spacing: .03em;
 }
 .freshness-dot, .ops-dot { width: 7px; height: 7px; background: var(--ink-faint); display: inline-block; }
-.freshness-live .freshness-dot, .ops-active .ops-dot { background: var(--success); }
-.freshness-cached .freshness-dot, .ops-unreachable .ops-dot, .ops-stale .ops-dot { background: var(--warning); }
+.freshness-live .freshness-dot, .ops-active .ops-dot, .freshness-replica .freshness-dot, .ops-replicated .ops-dot { background: var(--success); }
+.freshness-cached .freshness-dot, .ops-unreachable .ops-dot, .ops-stale .ops-dot,
+.freshness-replica-stale .freshness-dot, .ops-replication-stale .ops-dot,
+.ops-replication-unavailable .ops-dot { background: var(--warning); }
 .ops-paused .ops-dot, .ops-stopped .ops-dot { background: var(--accent); }
 .freshness-label, .ops-label { text-transform: uppercase; color: var(--ink); }
 .freshness-detail, .ops-detail { color: var(--ink-muted); font-family: var(--sans); font-size: .82rem; letter-spacing: 0; }

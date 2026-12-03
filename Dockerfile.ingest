@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+# The authenticated cluster-side receiver. It is a separate image from the
+# observatory so the read-only frontend keeps its minimal dependency surface
+# (the observatory image still cannot open SQLite).
+FROM golang:1.27-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY vendor ./vendor
+COPY cmd ./cmd
+COPY internal ./internal
+ARG VERSION=dev
+ARG COMMIT=unknown
+RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -trimpath \
+  -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" \
+  -o /out/gochu-ingest ./cmd/gochu-ingest
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/gochu-ingest /gochu-ingest
+USER nonroot:nonroot
+ENTRYPOINT ["/gochu-ingest"]
