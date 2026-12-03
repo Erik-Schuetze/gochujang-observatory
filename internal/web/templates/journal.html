@@ -1,9 +1,9 @@
 {{define "journal"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap">
   <header class="page-head">
-    <p class="eyebrow">Field journal</p>
+    <p class="eyebrow">Research notebook</p>
     <h1>Journal</h1>
-    <p class="lede">A chronological account of Gochu's exploration, assembled from canonical research records. Raw execution steps live in <a href="/activity">activity</a>.</p>
+    <p class="lede">Research records in the order Gochu made them: notes, episodes, investigations and experiments. Execution steps are in <a href="/activity">activity</a>.</p>
   </header>
 
   {{template "freshness" .Freshness}}
@@ -15,25 +15,44 @@
   </nav>
 
   {{if .Entries}}
-  <ol class="timeline journal-feed">
+  <ol class="journal-list">
     {{range .Entries}}
-    <li class="timeline-item">
-      <div class="timeline-time">
-        <time datetime="{{.Time}}">{{timeShort .Time}}</time>
-        <span>{{dateShort .Time}}</span>
+    {{if eq .Tier "log"}}
+    <li class="journal-entry journal-entry-log entry-{{.Type}}">
+      <div class="journal-date">
+        <time datetime="{{.Time}}">{{dateShort .Time}}</time>
+        <span>{{timeShort .Time}}</span>
       </div>
-      <div class="timeline-body entry-{{.Type}}">
+      <div class="journal-content">
         <p class="entry-kicker">
-          {{.TypeLabel}}
-          {{with .ProvenanceLabel}} · {{.}}{{end}}
-          {{if .HarnessGenerated}} · harness-generated{{else if .ModelAuthored}} · model-authored{{end}}
-          {{with .Meta}} · {{.}}{{end}}
+          <span class="entry-type">{{.TypeLabel}}</span>
+          {{with .ProvenanceLabel}}<span class="entry-prov">{{.}}</span>{{end}}
+          {{with .Meta}}<span class="entry-meta-inline">{{.}}</span>{{end}}
         </p>
-        <h2>{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
-        {{with .Body}}<p>{{truncate . 420}}</p>{{end}}
-        {{if .Tags}}<p class="tags">{{range .Tags}}<span class="tag">{{.}}</span>{{end}}</p>{{end}}
+        <h3 class="entry-title entry-title-log">{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>
+        {{with .Body}}<p class="entry-body entry-body-log">{{truncate . 180}}</p>{{end}}
       </div>
     </li>
+    {{else}}
+    <li class="journal-entry journal-entry-research entry-{{.Type}}">
+      <div class="journal-date">
+        <time datetime="{{.Time}}">{{dateShort .Time}}</time>
+        <span>{{timeShort .Time}}</span>
+      </div>
+      <div class="journal-content">
+        <p class="entry-kicker">
+          <span class="entry-type">{{.TypeLabel}}</span>
+          {{with .ProvenanceLabel}}<span class="entry-prov">{{.}}</span>{{end}}
+          {{if .HarnessGenerated}}<span class="entry-auth">harness-generated</span>{{else if .ModelAuthored}}<span class="entry-auth">model-authored</span>{{end}}
+          {{with .Meta}}<span class="entry-meta-inline">{{.}}</span>{{end}}
+        </p>
+        <h2 class="entry-title">{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
+        {{with .Body}}<p class="entry-body">{{.}}</p>{{end}}
+        {{with .Outcome}}<p class="entry-outcome"><span class="entry-outcome-label">Recorded outcome</span> {{.}}</p>{{end}}
+        {{if .Tags}}<p class="tags entry-tags">{{range .Tags}}<span class="tag">{{.}}</span>{{end}}</p>{{end}}
+      </div>
+    </li>
+    {{end}}
     {{end}}
   </ol>
 
@@ -45,9 +64,30 @@
   {{else if not .Freshness.Source}}
   <p class="warning">The journal is unavailable: Gochu's API is unreachable and no cached records exist.</p>
   {{else}}
-  <p class="empty">No records match this filter. Gochu has not accumulated that kind of history yet.</p>
+  <p class="empty">{{.EmptyMessage}}</p>
   {{end}}
 
-  <p class="reading-note">Observation batches are grouped here; open one to see the individual field notes and their features. <a href="/observations">Browse field notes →</a></p>
+  {{if .ShowLog}}
+  <section class="journal-log">
+    <div class="section-head">
+      <h2>Session log</h2>
+      <span class="count">{{.LogTotal}} records</span>
+    </div>
+    <p class="journal-log-note">Bookkeeping, unaccepted checkpoints, failure records and mock runs. The research records are above.</p>
+    <ol class="log-list">
+      {{range .LogEntries}}
+      <li class="log-item">
+        <time datetime="{{.Time}}">{{dateShort .Time}}</time>
+        <span class="log-type">{{.TypeLabel}}</span>
+        <span class="log-title">{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</span>
+        <span class="log-meta">{{if .HarnessGenerated}}harness-generated{{else}}{{with .ProvenanceLabel}}{{.}}{{end}}{{end}}{{with .Meta}} · {{.}}{{end}}</span>
+      </li>
+      {{end}}
+    </ol>
+    {{if gt .LogTotal (len .LogEntries)}}<p class="journal-log-more"><a href="/journal?type=log">All {{.LogTotal}} session records →</a></p>{{end}}
+  </section>
+  {{end}}
+
+  <p class="reading-note">Observation batches are grouped in the notebook; open one to see the individual field notes and their features. <a href="/observations">Browse field notes →</a></p>
 </main>
 {{template "footer" .}}{{end}}
