@@ -52,8 +52,8 @@ isolation.
 
 - bearer authentication on every data endpoint (health exempt for probes);
 - bounded bodies: manifest 8 MiB, artifact 100 MiB, generation 1 GiB;
-- manifest envelope: format/protocol/format versions, schema ≤ 1, RFC 3339
-  timestamps, `src-` 32-hex source id, positive sequence;
+- manifest envelope: format/protocol/format versions, schema versions 1–2,
+  RFC 3339 timestamps, `src-` 32-hex source id, positive sequence;
 - canonical manifest core (`ensure_ascii=False, sort_keys=True,
   separators=(",",":")` equivalent), recomputed `manifest_sha256` and
   `g-<sequence>-<hash16>`; a mismatch is `422`;
@@ -62,8 +62,9 @@ isolation.
   regex-validated;
 - exact size and SHA-256 of the snapshot, status and every non-missing artifact;
 - read-only SQLite validation: `PRAGMA integrity_check == ok`,
-  `journal_mode == delete`, required tables, `schema_migrations max ==
-  schema_version`, manifest row counts;
+  `journal_mode == delete`, required tables (plus schema-v2 tables for v2
+  manifests), `schema_migrations max == schema_version`, manifest row counts,
+  `PRAGMA foreign_key_check` with no dangling edges;
 - no symlinks or irregular files anywhere under a generation; no path escape;
 - ordering: stale sequence, source mismatch and sequence conflict are rejected
   with `409`; a same-id replay is idempotent;
