@@ -52,7 +52,7 @@
       <details class="technical-details">
         <summary>Reported counts and budgets</summary>
         <dl class="ledger">
-          {{range $k, $v := .Counts}}{{if ne $k "db_bytes"}}<div><dt>{{humanize $k}}</dt><dd>{{$v}}</dd></div>{{end}}{{end}}
+          {{range $k, $v := .CountInts}}{{if ne $k "db_bytes"}}<div><dt>{{humanize $k}}</dt><dd>{{$v}}</dd></div>{{end}}{{end}}
           {{with .Budgets}}<div><dt>Model calls</dt><dd>{{.ModelCalls.Used}} / {{.ModelCalls.Hard}}</dd></div><div><dt>Tool calls</dt><dd>{{.ToolCalls.Used}} / {{.ToolCalls.Hard}}</dd></div><div><dt>Completion tokens</dt><dd>{{.CompletionTokens.Used}} / {{.CompletionTokens.Hard}}</dd></div>{{end}}
         </dl>
       </details>
@@ -84,7 +84,7 @@
       <dl class="ledger">
         <div><dt>Snapshots</dt><dd>{{.Cache.Entries}}</dd></div>
         <div><dt>On disk</dt><dd>{{byteCount .Cache.Bytes}}</dd></div>
-        <div><dt>Directory</dt><dd class="mono">{{default .Cache.Dir "memory only"}}</dd></div>
+        <div><dt>Directory</dt><dd class="mono">{{.CacheDirLabel}}</dd></div>
       </dl>
       <p class="small">Snapshots are normalized API responses. Each cached record carries the time of its last successful fetch.</p>
     </section>
