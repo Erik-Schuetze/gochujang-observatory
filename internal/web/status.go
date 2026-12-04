@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
@@ -43,6 +44,7 @@ type StatusPage struct {
 	Capabilities    *gochu.Capabilities
 	Sync            *gochu.Sync
 	Cache           cache.Stats
+	CacheDirLabel   string
 	UpstreamLatency time.Duration
 	LastError       string
 }
@@ -84,7 +86,21 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		Capabilities:    &caps,
 		Sync:            sync,
 		Cache:           s.store.Stats(),
+		CacheDirLabel:   cacheDirLabel(s.store.Dir()),
 		UpstreamLatency: latency,
 		LastError:       lastErr,
 	})
+}
+
+// cacheDirLabel keeps container-internal absolute paths out of the public
+// status page. The basename still tells an operator which volume is mounted.
+func cacheDirLabel(dir string) string {
+	if dir == "" {
+		return "memory only"
+	}
+	base := filepath.Base(filepath.Clean(dir))
+	if base == "." || base == string(filepath.Separator) {
+		return "cache volume"
+	}
+	return base
 }

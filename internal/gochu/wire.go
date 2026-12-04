@@ -151,19 +151,19 @@ type StatusEnvelope struct {
 
 // StatusData is the parsed status export. Unknown fields are ignored.
 type StatusData struct {
-	GeneratedAt           string         `json:"generated_at"`
-	State                 string         `json:"state"`
-	Session               *StatusSession `json:"session"`
-	LastAction            *LastAction    `json:"last_action"`
-	OpenQuestions         []Question     `json:"open_questions"`
-	UnresolvedPredictions []Prediction   `json:"unresolved_predictions"`
-	LastSurprise          *Surprise      `json:"last_surprise"`
-	LastArtifact          *Artifact      `json:"last_artifact"`
-	EvidenceBalance       map[string]int `json:"evidence_balance"`
-	Counts                map[string]int `json:"counts"`
-	Model                 *ModelStatus   `json:"model"`
-	Budgets               *Budgets       `json:"budgets"`
-	LastTool              *LastTool      `json:"last_tool"`
+	GeneratedAt           string                     `json:"generated_at"`
+	State                 string                     `json:"state"`
+	Session               *StatusSession             `json:"session"`
+	LastAction            *LastAction                `json:"last_action"`
+	OpenQuestions         []Question                 `json:"open_questions"`
+	UnresolvedPredictions []Prediction               `json:"unresolved_predictions"`
+	LastSurprise          *Surprise                  `json:"last_surprise"`
+	LastArtifact          *Artifact                  `json:"last_artifact"`
+	EvidenceBalance       map[string]int             `json:"evidence_balance"`
+	Counts                map[string]json.RawMessage `json:"counts"`
+	Model                 *ModelStatus               `json:"model"`
+	Budgets               *Budgets                   `json:"budgets"`
+	LastTool              *LastTool                  `json:"last_tool"`
 }
 
 type StatusSession struct {
@@ -206,26 +206,61 @@ type LastTool struct {
 }
 
 type Current struct {
-	Object                string          `json:"object"`
-	APIVersion            string          `json:"api_version"`
-	GeneratedAt           string          `json:"generated_at"`
-	Mode                  string          `json:"mode"`
-	Sync                  *Sync           `json:"sync"`
-	StatusExport          StatusExport    `json:"status_export"`
-	Status                json.RawMessage `json:"status"`
-	Session               *Session        `json:"session"`
-	ActiveQuestion        *Question       `json:"active_question"`
-	OpenQuestions         []Question      `json:"open_questions"`
-	UnresolvedPredictions []Prediction    `json:"unresolved_predictions"`
-	RecentActivity        []Step          `json:"recent_activity"`
-	LatestEpisode         *Episode        `json:"latest_episode"`
-	LatestTheory          *Theory         `json:"latest_theory"`
-	LatestExperiment      *Experiment     `json:"latest_experiment"`
-	LastSurprise          *Surprise       `json:"last_surprise"`
-	LastArtifact          *Artifact       `json:"last_artifact"`
-	EvidenceBalance       map[string]int  `json:"evidence_balance"`
-	Counts                map[string]int  `json:"counts"`
+	Object                string                     `json:"object"`
+	APIVersion            string                     `json:"api_version"`
+	GeneratedAt           string                     `json:"generated_at"`
+	Mode                  string                     `json:"mode"`
+	Sync                  *Sync                      `json:"sync"`
+	StatusExport          StatusExport               `json:"status_export"`
+	Status                json.RawMessage            `json:"status"`
+	Session               *Session                   `json:"session"`
+	ActiveQuestion        *Question                  `json:"active_question"`
+	OpenQuestions         []Question                 `json:"open_questions"`
+	UnresolvedPredictions []Prediction               `json:"unresolved_predictions"`
+	RecentActivity        []Step                     `json:"recent_activity"`
+	LatestEpisode         *Episode                   `json:"latest_episode"`
+	LatestTheory          *Theory                    `json:"latest_theory"`
+	LatestExperiment      *Experiment                `json:"latest_experiment"`
+	LastSurprise          *Surprise                  `json:"last_surprise"`
+	LastArtifact          *Artifact                  `json:"last_artifact"`
+	EvidenceBalance       map[string]int             `json:"evidence_balance"`
+	Counts                map[string]json.RawMessage `json:"counts"`
 }
+
+// CountInt returns the integer value stored under key in a counts object.
+// Schema v2 counts mix integers with nested objects (worlds, excluded,
+// filters); a nested object is not a count and yields 0.
+func CountInt(counts map[string]json.RawMessage, key string) int {
+	raw, ok := counts[key]
+	if !ok {
+		return 0
+	}
+	var n int
+	if err := json.Unmarshal(raw, &n); err != nil {
+		return 0
+	}
+	return n
+}
+
+// IntegerCounts returns only the integer-valued entries of a counts object,
+// preserving the flat counts the observatory has always rendered. Nested
+// scope objects are dropped rather than stringified.
+func IntegerCounts(counts map[string]json.RawMessage) map[string]int {
+	if counts == nil {
+		return nil
+	}
+	out := make(map[string]int, len(counts))
+	for key, raw := range counts {
+		var n int
+		if err := json.Unmarshal(raw, &n); err == nil {
+			out[key] = n
+		}
+	}
+	return out
+}
+
+// CountInts is the status export's flat integer counts for templates.
+func (s StatusData) CountInts() map[string]int { return IntegerCounts(s.Counts) }
 
 type Session struct {
 	Object          string          `json:"object"`
