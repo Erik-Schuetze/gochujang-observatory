@@ -94,17 +94,32 @@ type gen struct {
 
 func buildGeneration(t *testing.T, seq int64, counts map[string]int64, statusBytes []byte, artifacts map[string][]byte) *gen {
 	t.Helper()
+	return buildGenerationSchema(t, 1, seq, counts, statusBytes, artifacts)
+}
+
+func buildGenerationV2(t *testing.T, seq int64, counts map[string]int64, statusBytes []byte, artifacts map[string][]byte) *gen {
+	t.Helper()
+	return buildGenerationSchema(t, 2, seq, counts, statusBytes, artifacts)
+}
+
+func buildGenerationSchema(t *testing.T, schemaVersion int, seq int64, counts map[string]int64, statusBytes []byte, artifacts map[string][]byte) *gen {
+	t.Helper()
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "gochu.db")
-	createSnapshot(t, dbPath, counts)
+	createSnapshotVersion(t, dbPath, schemaVersion, counts)
 	snapshot, err := os.ReadFile(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return buildGenerationWithSnapshot(t, seq, counts, snapshot, statusBytes, artifacts)
+	return buildGenerationWithSnapshotSchema(t, schemaVersion, seq, counts, snapshot, statusBytes, artifacts)
 }
 
 func buildGenerationWithSnapshot(t *testing.T, seq int64, counts map[string]int64, snapshot, statusBytes []byte, artifacts map[string][]byte) *gen {
+	t.Helper()
+	return buildGenerationWithSnapshotSchema(t, 1, seq, counts, snapshot, statusBytes, artifacts)
+}
+
+func buildGenerationWithSnapshotSchema(t *testing.T, schemaVersion int, seq int64, counts map[string]int64, snapshot, statusBytes []byte, artifacts map[string][]byte) *gen {
 	t.Helper()
 	statusSHA := sha256Hex(statusBytes)
 	artifactList := make([]any, 0, len(artifacts))
@@ -114,10 +129,14 @@ func buildGenerationWithSnapshot(t *testing.T, seq int64, counts map[string]int6
 			"name": "result.json", "kind": "experiment_output", "recorded_path": "lab/result.json",
 		})
 	}
+	sourceVersion := "0.1.0"
+	if schemaVersion >= 2 {
+		sourceVersion = "0.2.0"
+	}
 	core := map[string]any{
 		"format": FormatName, "format_version": FormatVersion, "protocol_version": ProtocolVersion,
 		"sequence": seq, "source_id": "src-0123456789abcdef0123456789abcdef",
-		"source_version": "0.1.0", "schema_version": 1,
+		"source_version": sourceVersion, "schema_version": schemaVersion,
 		"created_at": "2026-12-03T18:30:00Z",
 		"snapshot": map[string]any{
 			"path": SnapshotRelPath, "sha256": sha256Hex(snapshot), "size": len(snapshot),
@@ -187,12 +206,17 @@ func (e *testEnv) publish(g *gen) string {
 
 func createSnapshot(t *testing.T, path string, counts map[string]int64) {
 	t.Helper()
+	createSnapshotVersion(t, path, 1, counts)
+}
+
+func createSnapshotVersion(t *testing.T, path string, schemaVersion int, counts map[string]int64) {
+	t.Helper()
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	for _, table := range requiredTables {
+	for _, table := range requiredTablesFor(schemaVersion) {
 		if _, err := db.Exec("CREATE TABLE " + table + " (id INTEGER PRIMARY KEY, x TEXT)"); err != nil {
 			t.Fatalf("create %s: %v", table, err)
 		}
@@ -200,7 +224,7 @@ func createSnapshot(t *testing.T, path string, counts map[string]int64) {
 	if _, err := db.Exec("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT, note TEXT)"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("INSERT INTO schema_migrations(version, applied_at, note) VALUES (1, '2026-12-03T00:00:00Z', 'test')"); err != nil {
+	if _, err := db.Exec("INSERT INTO schema_migrations(version, applied_at, note) VALUES (?, '2026-12-03T00:00:00Z', 'test')", schemaVersion); err != nil {
 		t.Fatal(err)
 	}
 	for key, n := range counts {
@@ -271,6 +295,182 @@ func TestManifestIdentityAndRejection(t *testing.T) {
 	raw, _ = json.Marshal(badVersion)
 	if _, _, rerr := ParseManifest(raw); rerr == nil || rerr.Code != "unsupported_version" {
 		t.Fatalf("expected unsupported_version, got %v", rerr)
+	}
+}
+
+func v2Counts() map[string]int64 {
+	return map[string]int64{
+		"sessions": 1, "steps": 2, "observations": 3, "observation_sources": 2,
+		"questions": 1, "question_events": 3, "artifacts": 0,
+	}
+}
+
+func TestSchemaVersionsAccepted(t *testing.T) {
+	status := []byte(`{"state":"thinking"}`)
+
+	for _, version := range []int{1, 2} {
+		counts := v2Counts()
+		if version == 1 {
+			counts = baseCounts()
+		}
+		g := buildGenerationSchema(t, version, 1, counts, status, nil)
+		m, _, rerr := ParseManifest(g.raw)
+		if rerr != nil {
+			t.Fatalf("schema v%d manifest rejected: %v", version, rerr)
+		}
+		if m.SchemaVersion != version {
+			t.Fatalf("schema version round-trip: got %d, want %d", m.SchemaVersion, version)
+		}
+	}
+
+	g := buildGenerationV2(t, 1, v2Counts(), status, nil)
+	unsupported := *g.manifest
+	unsupported.SchemaVersion = BuildSchemaVer + 1
+	raw, _ := json.Marshal(unsupported)
+	if _, _, rerr := ParseManifest(raw); rerr == nil || rerr.Code != "unsupported_version" || rerr.Status != http.StatusUnprocessableEntity {
+		t.Fatalf("expected unsupported_version, got %v", rerr)
+	}
+
+	zero := *g.manifest
+	zero.SchemaVersion = 0
+	raw, _ = json.Marshal(zero)
+	if _, _, rerr := ParseManifest(raw); rerr == nil || rerr.Code != "invalid_manifest" {
+		t.Fatalf("expected invalid_manifest for schema 0, got %v", rerr)
+	}
+}
+
+func TestSchemaV1RoundTrip(t *testing.T) {
+	e := newEnv(t, 1)
+	status := []byte(`{"state":"thinking"}`)
+	g := buildGeneration(t, 1, baseCounts(), status, nil)
+	id := e.publish(g)
+
+	cur := readCurrent(t, e.root)
+	if cur.GenerationID != id || cur.SchemaVersion != 1 {
+		t.Fatalf("unexpected current pointer: %+v", cur)
+	}
+}
+
+func TestSchemaV2RoundTrip(t *testing.T) {
+	e := newEnv(t, 1)
+	status := []byte(`{"state":"thinking"}`)
+	g := buildGenerationV2(t, 1, v2Counts(), status, nil)
+	id := e.publish(g)
+
+	cur := readCurrent(t, e.root)
+	if cur.GenerationID != id || cur.SchemaVersion != 2 {
+		t.Fatalf("unexpected current pointer: %+v", cur)
+	}
+
+	resp, body := e.req(http.MethodGet, "/v1/ingest/generations/"+id, testToken, "", nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"state":"active"`) {
+		t.Fatalf("generation: %d %s", resp.StatusCode, body)
+	}
+	resp, body = e.req(http.MethodGet, "/v1/ingest/status", testToken, "", nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"schema_version":2`) {
+		t.Fatalf("status: %d %s", resp.StatusCode, body)
+	}
+}
+
+func TestSchemaV2MissingTableRejected(t *testing.T) {
+	e := newEnv(t, 1)
+	status := []byte(`{"state":"thinking"}`)
+	counts := v2Counts()
+
+	dbPath := filepath.Join(t.TempDir(), "gochu.db")
+	createSnapshotVersion(t, dbPath, 2, counts)
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("DROP TABLE question_events"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	snapshot, err := os.ReadFile(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	g := buildGenerationWithSnapshotSchema(t, 2, 1, counts, snapshot, status, nil)
+	if resp, body := e.begin(g.raw); resp.StatusCode != http.StatusOK {
+		t.Fatalf("begin: %d %s", resp.StatusCode, body)
+	}
+	id := g.manifest.GenerationID
+	e.req(http.MethodPut, "/v1/ingest/generations/"+id+"/snapshot", testToken, "", g.snapshot)
+	e.req(http.MethodPut, "/v1/ingest/generations/"+id+"/status", testToken, "", g.status)
+	resp, body := e.req(http.MethodPost, "/v1/ingest/generations/"+id+"/commit", testToken, "", nil)
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(body), "schema_mismatch") {
+		t.Fatalf("expected schema_mismatch, got %d %s", resp.StatusCode, body)
+	}
+}
+
+func TestSchemaV2CountMismatchRejected(t *testing.T) {
+	e := newEnv(t, 1)
+	status := []byte(`{"state":"thinking"}`)
+	declared := v2Counts()
+	declared["observation_sources"] = 5
+
+	dbCounts := v2Counts()
+	dbPath := filepath.Join(t.TempDir(), "gochu.db")
+	createSnapshotVersion(t, dbPath, 2, dbCounts)
+	snapshot, err := os.ReadFile(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	g := buildGenerationWithSnapshotSchema(t, 2, 1, declared, snapshot, status, nil)
+	if resp, body := e.begin(g.raw); resp.StatusCode != http.StatusOK {
+		t.Fatalf("begin: %d %s", resp.StatusCode, body)
+	}
+	id := g.manifest.GenerationID
+	e.req(http.MethodPut, "/v1/ingest/generations/"+id+"/snapshot", testToken, "", g.snapshot)
+	e.req(http.MethodPut, "/v1/ingest/generations/"+id+"/status", testToken, "", g.status)
+	resp, body := e.req(http.MethodPost, "/v1/ingest/generations/"+id+"/commit", testToken, "", nil)
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(body), "count_mismatch") {
+		t.Fatalf("expected count_mismatch, got %d %s", resp.StatusCode, body)
+	}
+}
+
+func TestSchemaV2ForeignKeyViolationRejected(t *testing.T) {
+	e := newEnv(t, 1)
+	status := []byte(`{"state":"thinking"}`)
+	counts := v2Counts()
+	counts["observation_sources"] = 1
+
+	dbPath := filepath.Join(t.TempDir(), "gochu.db")
+	createSnapshotVersion(t, dbPath, 2, counts)
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	// Replace the generic table with one that carries the schema-v2 foreign key
+	// and insert an edge to a missing observation.
+	if _, err := db.Exec("DROP TABLE observation_sources"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("CREATE TABLE observation_sources (id INTEGER PRIMARY KEY, observation_id INTEGER NOT NULL REFERENCES observations(id), x TEXT)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO observation_sources(observation_id, x) VALUES (999999, 'dangling')"); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := os.ReadFile(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	g := buildGenerationWithSnapshotSchema(t, 2, 1, counts, snapshot, status, nil)
+	if resp, body := e.begin(g.raw); resp.StatusCode != http.StatusOK {
+		t.Fatalf("begin: %d %s", resp.StatusCode, body)
+	}
+	id := g.manifest.GenerationID
+	e.req(http.MethodPut, "/v1/ingest/generations/"+id+"/snapshot", testToken, "", g.snapshot)
+	e.req(http.MethodPut, "/v1/ingest/generations/"+id+"/status", testToken, "", g.status)
+	resp, body := e.req(http.MethodPost, "/v1/ingest/generations/"+id+"/commit", testToken, "", nil)
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(body), "foreign_key_check") {
+		t.Fatalf("expected foreign_key_check failure, got %d %s", resp.StatusCode, body)
 	}
 }
 

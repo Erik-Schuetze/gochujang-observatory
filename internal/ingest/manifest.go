@@ -11,10 +11,15 @@ import (
 )
 
 const (
-	FormatName       = "gochu-research-snapshot"
-	FormatVersion    = 1
-	ProtocolVersion  = 1
-	BuildSchemaVer   = 1
+	FormatName      = "gochu-research-snapshot"
+	FormatVersion   = 1
+	ProtocolVersion = 1
+	// MinSchemaVer is the oldest Gochu SQLite schema this receiver understands.
+	// Schema v1 snapshots remain coherent and are still accepted.
+	MinSchemaVer = 1
+	// BuildSchemaVer is the newest Gochu SQLite schema this receiver was built
+	// for. Schema v2 adds observation_sources and question_events.
+	BuildSchemaVer   = 2
 	SnapshotRelPath  = "snapshot/gochu.db"
 	StatusRelPath    = "status/status.json"
 	generationPrefix = "g-"
@@ -161,7 +166,7 @@ func validateManifestFields(m *Manifest) *reqError {
 	if m.ProtocolVersion != ProtocolVersion {
 		return unprocessable("unsupported_version", fmt.Sprintf("unsupported protocol_version %d", m.ProtocolVersion))
 	}
-	if m.SchemaVersion < 1 {
+	if m.SchemaVersion < MinSchemaVer {
 		return unprocessable("invalid_manifest", "schema_version must be positive")
 	}
 	if m.SchemaVersion > BuildSchemaVer {
