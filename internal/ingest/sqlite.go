@@ -13,8 +13,9 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// requiredTables is the M1 schema the receiver is built for. The count keys in
-// the manifest map to these tables; a snapshot missing any table is rejected.
+// requiredTables is the base schema the receiver has always required. The
+// count keys in the manifest map to these tables; a snapshot missing any table
+// is rejected. Schema v2 snapshots must additionally carry schemaV2Tables.
 var requiredTables = []string{
 	"actions",
 	"artifacts",
@@ -33,20 +34,39 @@ var requiredTables = []string{
 	"theories",
 }
 
+// schemaV2Tables are the tables introduced by Gochu schema v2. They are only
+// required when the manifest declares schema_version >= 2.
+var schemaV2Tables = []string{
+	"observation_sources",
+	"question_events",
+}
+
 // countedTables maps manifest count keys to their SQLite table.
 var countedTables = map[string]string{
-	"sessions":        "sessions",
-	"steps":           "steps",
-	"observations":    "observations",
-	"questions":       "questions",
-	"theories":        "theories",
-	"predictions":     "predictions",
-	"experiments":     "experiments",
-	"experiment_runs": "experiment_runs",
-	"episodes":        "episodes",
-	"artifacts":       "artifacts",
-	"notes":           "notes",
-	"retrieval_log":   "retrieval_log",
+	"sessions":            "sessions",
+	"steps":               "steps",
+	"observations":        "observations",
+	"observation_sources": "observation_sources",
+	"questions":           "questions",
+	"question_events":     "question_events",
+	"theories":            "theories",
+	"predictions":         "predictions",
+	"experiments":         "experiments",
+	"experiment_runs":     "experiment_runs",
+	"episodes":            "episodes",
+	"artifacts":           "artifacts",
+	"notes":               "notes",
+	"retrieval_log":       "retrieval_log",
+}
+
+// requiredTablesFor returns the tables a snapshot of the declared schema
+// version must contain. Extra tables never invalidate a snapshot.
+func requiredTablesFor(schemaVersion int) []string {
+	tables := requiredTables
+	if schemaVersion >= 2 {
+		tables = append(append([]string(nil), tables...), schemaV2Tables...)
+	}
+	return tables
 }
 
 // ValidateSQLite opens path read-only and verifies integrity, schema version,
@@ -88,7 +108,7 @@ func ValidateSQLite(ctx context.Context, path string, m *Manifest) *reqError {
 		return rerr
 	}
 	missing := make([]string, 0)
-	for _, name := range requiredTables {
+	for _, name := range requiredTablesFor(m.SchemaVersion) {
 		if !tables[name] {
 			missing = append(missing, name)
 		}
@@ -124,6 +144,43 @@ func ValidateSQLite(ctx context.Context, path string, m *Manifest) *reqError {
 			return unprocessable("count_mismatch",
 				fmt.Sprintf("%s count is %d, manifest declares %d", table, got, want))
 		}
+	}
+
+	if rerr := checkForeignKeys(vctx, db); rerr != nil {
+		return rerr
+	}
+	return nil
+}
+
+// checkForeignKeys rejects snapshots with dangling foreign-key edges. Schema v2
+// adds the observation_sources and question_events references; the publisher
+// verifies them before upload, so a violation here means the snapshot is
+// inconsistent.
+func checkForeignKeys(ctx context.Context, db *sql.DB) *reqError {
+	rows, err := db.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return unprocessable("integrity_check_failed", "foreign_key_check failed: "+err.Error())
+	}
+	defer rows.Close()
+
+	violations := make([]string, 0)
+	for rows.Next() {
+		var table, parent string
+		var rowid, fkid sql.NullInt64
+		if err := rows.Scan(&table, &rowid, &parent, &fkid); err != nil {
+			return unprocessable("integrity_check_failed", "cannot read foreign_key_check result: "+err.Error())
+		}
+		violations = append(violations, fmt.Sprintf("%s references missing %s", table, parent))
+		if len(violations) >= 5 {
+			break
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return unprocessable("integrity_check_failed", "cannot read foreign_key_check result: "+err.Error())
+	}
+	if len(violations) > 0 {
+		return unprocessable("integrity_check_failed",
+			"foreign_key_check found dangling references: "+strings.Join(violations, "; "))
 	}
 	return nil
 }
