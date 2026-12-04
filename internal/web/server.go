@@ -14,6 +14,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -33,6 +34,11 @@ var templateFS embed.FS
 type ctxKey int
 
 const requestIDKey ctxKey = 1
+
+// requestIDPattern is the only client-supplied request-id shape the server
+// echoes. Anything else is replaced, so a caller can never inject arbitrary
+// text into response headers or logs.
+var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 
 type Server struct {
 	cfg       config.Config
@@ -122,14 +128,26 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /robots.txt", s.robots)
 	mux.Handle("GET /static/", s.static)
+	// Exact /static has no content. Answering it directly avoids the
+	// ServeMux 307 to /static/ colliding with the trailing-slash middleware's
+	// 308 back to /static (an infinite redirect loop).
+	mux.HandleFunc("GET /static", func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	})
 	mux.HandleFunc("/", s.notFound)
 }
 
 // ------------------------------------------------------------------ middleware
 
+// isStaticPath reports whether path belongs to the embedded asset tree. Those
+// paths must never be rewritten by the trailing-slash middleware.
+func isStaticPath(path string) bool {
+	return path == "/static" || strings.HasPrefix(path, "/static/")
+}
+
 func (s *Server) withTrailingSlash(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" && strings.HasSuffix(r.URL.Path, "/") {
+		if r.URL.Path != "/" && strings.HasSuffix(r.URL.Path, "/") && !isStaticPath(r.URL.Path) {
 			u := *r.URL
 			u.Path = strings.TrimRight(u.Path, "/")
 			http.Redirect(w, r, u.String(), http.StatusPermanentRedirect)
@@ -142,7 +160,7 @@ func (s *Server) withTrailingSlash(next http.Handler) http.Handler {
 func (s *Server) withRequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Request-Id")
-		if len(id) < 8 || len(id) > 64 {
+		if !requestIDPattern.MatchString(id) {
 			var b [8]byte
 			if _, err := rand.Read(b[:]); err == nil {
 				id = hex.EncodeToString(b[:])

@@ -2,6 +2,7 @@ package gochu
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -41,8 +42,55 @@ func TestCurrentSendsAuthAndDecodes(t *testing.T) {
 	if gotPath != "/v1/current" || gotAuth != "Bearer test-token-0123456789" {
 		t.Fatalf("path=%q auth=%q", gotPath, gotAuth)
 	}
-	if cur.Counts["sessions"] != 2 {
-		t.Fatalf("counts=%v", cur.Counts)
+	if got := CountInt(cur.Counts, "sessions"); got != 2 {
+		t.Fatalf("sessions=%d counts=%v", got, cur.Counts)
+	}
+}
+
+// The v2 /v1/current counts object mixes integers with nested scope objects.
+// Decoding must not fail on the objects, and the integer helpers must ignore
+// them rather than flattening or stringifying them.
+func TestCurrentDecodesNestedV2Counts(t *testing.T) {
+	const body = `{
+		"object": "current",
+		"api_version": "v2",
+		"generated_at": "2026-12-03T16:00:00+00:00",
+		"counts": {
+			"sessions": 2,
+			"worlds": {"local": 18},
+			"excluded": {"mock_sessions": 0},
+			"filters": {"include_mock": false}
+		}
+	}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+
+	cur, err := testClient(t, srv.URL).Current(context.Background())
+	if err != nil {
+		t.Fatalf("decode v2 current: %v", err)
+	}
+	if got := CountInt(cur.Counts, "sessions"); got != 2 {
+		t.Fatalf("sessions=%d, want 2", got)
+	}
+	if got := CountInt(cur.Counts, "worlds"); got != 0 {
+		t.Fatalf("nested worlds returned %d, want 0", got)
+	}
+	ints := IntegerCounts(cur.Counts)
+	if len(ints) != 1 || ints["sessions"] != 2 {
+		t.Fatalf("IntegerCounts=%v, want only sessions:2", ints)
+	}
+	// Re-encoding must preserve the nested shape for API consumers.
+	encoded, err := json.Marshal(cur.Counts)
+	if err != nil {
+		t.Fatalf("marshal counts: %v", err)
+	}
+	for _, want := range []string{`"sessions":2`, `"worlds":{"local":18}`, `"filters":{"include_mock":false}`} {
+		if !strings.Contains(string(encoded), want) {
+			t.Fatalf("re-encoded counts missing %s: %s", want, encoded)
+		}
 	}
 }
 
