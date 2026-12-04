@@ -25,6 +25,12 @@ type LaboratoryPage struct {
 	Artifacts   []gochu.Artifact
 	Predictions []PredictionView
 	AdHoc       []AdHocRun
+	// Empty reports that no research-scope workshop records remain after
+	// mock and calibration/synthetic sessions are filtered out.
+	Empty bool
+	// HasArchived reports that at least one workshop record was withheld
+	// because its session is mock or calibration/synthetic.
+	HasArchived bool
 }
 
 type ExperimentPage struct {
@@ -54,37 +60,42 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 		adHocSteps  []gochu.Step
 		meta        cache.Meta
 	)
+	// Fetch the whole workshop ledger, including mock rows, then apply the
+	// research scope below from the session provenance. Asking the API for the
+	// full set keeps the workshop honest about what moved to the Archive, and
+	// it still works against an API that does not scope reads itself.
+	includeMock := true
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		v, m, err := s.loadExperiments(gctx, gochu.ExperimentQuery{ListOptions: gochu.ListOptions{Limit: 100}})
+		v, m, err := s.loadExperiments(gctx, gochu.ExperimentQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			experiments, meta = v.Items, pick(meta, m)
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadRuns(gctx, gochu.RunQuery{ListOptions: gochu.ListOptions{Limit: 100}})
+		v, _, err := s.loadRuns(gctx, gochu.RunQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			runs = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadArtifacts(gctx, gochu.ArtifactQuery{ListOptions: gochu.ListOptions{Limit: 100}})
+		v, _, err := s.loadArtifacts(gctx, gochu.ArtifactQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			artifacts = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadPredictions(gctx, gochu.PredictionQuery{ListOptions: gochu.ListOptions{Limit: 100}})
+		v, _, err := s.loadPredictions(gctx, gochu.PredictionQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			predictions = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadActivity(gctx, gochu.ActivityQuery{Kind: "python_run", ListOptions: gochu.ListOptions{Limit: 50}})
+		v, _, err := s.loadActivity(gctx, gochu.ActivityQuery{Kind: "python_run", ListOptions: gochu.ListOptions{Limit: 50}, IncludeMock: &includeMock})
 		if err == nil {
 			adHocSteps = v.Items
 		}
@@ -93,6 +104,23 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 	_ = g.Wait()
 
 	sessions := s.sessionMap(ctx)
+
+	// The workshop is a research view. Mock and calibration/synthetic sessions
+	// are plumbing or instrument tests, so their experiments, runs, artifacts,
+	// predictions and ad hoc executions belong to the Archive instead.
+	allExperiments := experiments
+	allRuns, allArtifacts, allPredictions, allAdHocSteps := runs, artifacts, predictions, adHocSteps
+	experiments = filterWorkshopExperiments(experiments, sessions)
+	runs = filterWorkshopRuns(runs, allExperiments, sessions)
+	artifacts = filterWorkshopArtifacts(artifacts, sessions)
+	predictions = filterWorkshopPredictions(predictions, sessions)
+	adHocSteps = filterWorkshopSteps(adHocSteps, sessions)
+	hasArchived := len(allExperiments) > len(experiments) ||
+		len(allRuns) > len(runs) ||
+		len(allArtifacts) > len(artifacts) ||
+		len(allPredictions) > len(predictions) ||
+		len(allAdHocSteps) > len(adHocSteps)
+
 	adhoc := make([]AdHocRun, 0, len(adHocSteps))
 	for _, st := range adHocSteps {
 		detail, _, err := s.loadStep(ctx, st.ID)
@@ -129,7 +157,7 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 		featured = &view
 	}
 
-	base := s.base(r, "/laboratory", "Workshop — gochu.", "Frozen experiments, pre-registered predictions and the artifacts they produce.")
+	base := s.base(r, "/laboratory", "Workshop — gochu.", "Frozen experiments, pre-registered predictions and the artifacts research sessions produce.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "laboratory", LaboratoryPage{
 		Base:        base,
@@ -139,6 +167,9 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 		Artifacts:   artifacts,
 		Predictions: predictionViews,
 		AdHoc:       adhoc,
+		Empty: len(experimentViews) == 0 && len(runViews) == 0 &&
+			len(predictionViews) == 0 && len(artifacts) == 0 && len(adhoc) == 0,
+		HasArchived: hasArchived,
 	})
 }
 
@@ -210,4 +241,82 @@ func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 	base := s.base(r, "/laboratory/artifacts/"+id, a.Name+" — gochu.", view.Summary+" registered in Gochu's workshop.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "artifact", ArtifactPage{Base: base, View: view})
+}
+
+// workshopSessionInScope reports whether a record attached to sessionID belongs
+// to the default research scope. Mock and calibration/synthetic sessions are
+// plumbing or instrument tests; they are kept in the Archive instead. A record
+// with no session, or a session absent from the loaded ledger, carries no
+// mock/calibration evidence and stays in scope, matching the API's
+// research-session predicate.
+func workshopSessionInScope(sessionID *string, sessions map[string]gochu.Session) bool {
+	if sessionID == nil {
+		return true
+	}
+	session, ok := sessions[*sessionID]
+	if !ok {
+		return true
+	}
+	return !archivalSession(session.Provenance)
+}
+
+func filterWorkshopExperiments(items []gochu.Experiment, sessions map[string]gochu.Session) []gochu.Experiment {
+	out := make([]gochu.Experiment, 0, len(items))
+	for _, e := range items {
+		if workshopSessionInScope(e.SessionID, sessions) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func filterWorkshopArtifacts(items []gochu.Artifact, sessions map[string]gochu.Session) []gochu.Artifact {
+	out := make([]gochu.Artifact, 0, len(items))
+	for _, a := range items {
+		if workshopSessionInScope(a.SessionID, sessions) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func filterWorkshopSteps(items []gochu.Step, sessions map[string]gochu.Session) []gochu.Step {
+	out := make([]gochu.Step, 0, len(items))
+	for _, st := range items {
+		sessionID := st.SessionID
+		if workshopSessionInScope(&sessionID, sessions) {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+func filterWorkshopPredictions(items []gochu.Prediction, sessions map[string]gochu.Session) []gochu.Prediction {
+	out := make([]gochu.Prediction, 0, len(items))
+	for _, p := range items {
+		if workshopSessionInScope(p.SessionID, sessions) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// filterWorkshopRuns drops runs whose own session or whose experiment belongs
+// to a mock or calibration/synthetic session. Older run rows have no session
+// id, so the experiment's session is the authoritative provenance.
+func filterWorkshopRuns(items []gochu.ExperimentRun, experiments []gochu.Experiment, sessions map[string]gochu.Session) []gochu.ExperimentRun {
+	archived := make(map[string]bool, len(experiments))
+	for _, e := range experiments {
+		if !workshopSessionInScope(e.SessionID, sessions) {
+			archived[e.ID] = true
+		}
+	}
+	out := make([]gochu.ExperimentRun, 0, len(items))
+	for _, run := range items {
+		if archived[run.ExperimentID] || !workshopSessionInScope(run.SessionID, sessions) {
+			continue
+		}
+		out = append(out, run)
+	}
+	return out
 }
