@@ -614,6 +614,11 @@ type ArtifactFile struct {
 	Retrievable bool    `json:"retrievable"`
 	SizeOnDisk  int64   `json:"size_on_disk"`
 	ModifiedAt  *string `json:"modified_at"`
+	// Status and Reason explain an unavailable artifact.  The API reports
+	// "missing", "corrupt", "unsafe" or a verification failure; they are never
+	// used to serve bytes.
+	Status string  `json:"status"`
+	Reason *string `json:"reason"`
 }
 
 type RetrievalEntry struct {
