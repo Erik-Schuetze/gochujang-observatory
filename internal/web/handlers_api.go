@@ -205,6 +205,10 @@ func (s *Server) artifactContent(w http.ResponseWriter, r *http.Request) {
 	disposition := "attachment"
 	if inline {
 		disposition = "inline"
+	} else {
+		// Never hand an active or unknown media type to the browser, even with
+		// an attachment disposition.  The download keeps the original bytes.
+		ct = "application/octet-stream"
 	}
 	if cd := mime.FormatMediaType(disposition, map[string]string{"filename": name}); cd != "" {
 		w.Header().Set("Content-Disposition", cd)

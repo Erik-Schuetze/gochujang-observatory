@@ -11,6 +11,7 @@
     <div>
       {{if eq .View.Class "unavailable"}}
         <p class="quiet-empty">This artifact's bytes are not available. Its registration metadata is preserved below.</p>
+        {{with .View.Artifact.File.Reason}}<p class="small">{{.}}</p>{{end}}
       {{else if eq .View.Class "image"}}
         <figure class="artifact-figure">
           <img src="/laboratory/artifacts/{{.View.Artifact.ID}}/content" alt="{{.View.Artifact.Name}}" loading="lazy">
@@ -81,6 +82,7 @@
         {{with .View.StepID}}<div><dt>Recorded step</dt><dd><a class="mono" href="/activity/{{.}}">{{.}}</a></dd></div>{{end}}
         <div><dt>Size</dt><dd>{{if .View.Bytes}}{{byteCount .View.Bytes}}{{else}}—{{end}}</dd></div>
         <div><dt>Retrievable</dt><dd>{{if .View.Artifact.Retrievable}}yes{{else}}no{{end}}</dd></div>
+        {{with .View.Artifact.File.Status}}<div><dt>Availability</dt><dd class="mono">{{.}}</dd></div>{{end}}
         {{with .View.Artifact.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
         <div><dt>Recorded</dt><dd><time datetime="{{.View.Artifact.CreatedAt}}">{{dateTime .View.Artifact.CreatedAt}}</time></dd></div>
         {{with .View.Artifact.File.ModifiedAt}}<div><dt>File modified</dt><dd><time datetime="{{.}}">{{dateTime .}}</time></dd></div>{{end}}

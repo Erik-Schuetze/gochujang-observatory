@@ -179,12 +179,18 @@ validates the ID, calls `/v1/artifacts/{id}/content`, and:
   body;
 - preserves `Content-Length`, no Range;
 - inlines only raster images and plain text/JSON/Markdown/CSV/YAML;
-- forces HTML/XHTML/SVG/JS/XML/WASM to `application/octet-stream` attachment;
+- forces HTML/XHTML/SVG/JS/XML/WASM and every unknown type to
+  `application/octet-stream` attachment;
 - sets `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, CORP
   and a private cache policy;
 - caps at 50 MiB and streams;
 - never uses the artifact `path` for filesystem access. In replica mode the API
   resolves artifacts by content hash from the pinned generation.
+
+Only artifacts admitted by the workstation's deterministic publication policy
+and curator appear in a generation. A metadata-only artifact can still occur if
+admitted bytes were lost; the API's `file.status`/`file.reason` explain why and
+the page never falls back to a path or a newer file.
 
 ## Ingestion contract (receiver side)
 
