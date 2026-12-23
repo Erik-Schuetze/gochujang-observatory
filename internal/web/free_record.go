@@ -20,7 +20,31 @@ type habitatRecord struct {
 	SeedRuns     int    `json:"seed_runs"`
 }
 
+type fileEncounter struct {
+	Previous string `json:"previous"`
+	Read     int    `json:"read"`
+	Run      int    `json:"run"`
+	Revise   int    `json:"revise"`
+	Rerun    int    `json:"rerun"`
+	Changed  bool   `json:"changed"`
+}
+
+type fileHistory struct {
+	Complete    bool            `json:"complete"`
+	Starting    int             `json:"starting"`
+	Listed      int             `json:"listed"`
+	Created     int             `json:"created"`
+	Changed     int             `json:"changed"`
+	Removed     int             `json:"removed"`
+	Encountered int             `json:"encountered"`
+	Revised     int             `json:"revised"`
+	Rerun       int             `json:"rerun"`
+	Inline      int             `json:"inline"`
+	Links       []fileEncounter `json:"links"`
+}
+
 type freeRecord struct {
+	History             *fileHistory   `json:"history"`
 	Habitat             *habitatRecord `json:"habitat"`
 	Version             int            `json:"version"`
 	End                 string         `json:"end"`

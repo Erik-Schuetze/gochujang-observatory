@@ -32,6 +32,26 @@
         <details><summary>Initial contents · version {{.Version}}</summary><p class="small">SHA-256 of the supplied collection</p><pre>{{.SHA256}}</pre></details>
       </section>
       {{end}}
+      {{with .Record.History}}
+      <section class="section">
+        <div class="section-head"><h2>Files across sessions</h2></div>
+        {{if .Complete}}
+        <p>Of {{plural .Starting "starting file" "starting files"}}, {{.Listed}} appeared by name in listings and {{.Encountered}} had a direct read or run matching the starting contents.</p>
+        <p>{{.Revised}} read then rewritten · {{.Rerun}} of those run after the edit</p>
+        <p class="entry-meta">At close · {{.Created}} new · {{.Changed}} changed · {{.Removed}} removed</p>
+        {{if .Links}}
+        <ol>
+          {{range .Links}}<li>
+            {{if .Previous}}<a href="/sessions/{{.Previous}}">Earlier change · {{shortID .Previous}}</a>{{else}}Earlier change unknown{{end}}
+            {{if .Read}} · read at step {{.Read}}{{end}}{{if .Run}} · original run at {{.Run}}{{end}}{{if .Revise}} · edited at {{.Revise}}{{end}}{{if .Rerun}} · edited version run at {{.Rerun}}{{end}}{{if .Changed}} · changed at close{{end}}
+          </li>{{end}}
+        </ol>
+        {{if gt .Encountered (len .Links)}}<p class="small">Showing the first {{len .Links}} encounters.</p>{{end}}
+        {{end}}
+        <p class="small">These counts cover direct file tools. Code can access files indirectly. {{plural .Inline "successful inline call" "successful inline calls"}}. See the steps for filenames and intent.</p>
+        {{else}}<p class="empty">The file comparison was incomplete. No changes were inferred.</p>{{end}}
+      </section>
+      {{end}}
       {{end}}
       <section class="section">
         <div class="section-head"><h2>Episodes</h2><span class="count">{{len .Episodes}}</span></div>
