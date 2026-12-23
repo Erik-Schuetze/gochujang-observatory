@@ -201,7 +201,7 @@ func (r freeRecord) Ending() string {
 
 func activePhase(status string) bool {
 	switch status {
-	case "running", "restoring", "thinking", "acting", "repairing":
+	case "running", "restoring", "thinking", "acting", "repairing", "paused":
 		return true
 	}
 	return false

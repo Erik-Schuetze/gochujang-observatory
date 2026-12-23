@@ -3,13 +3,18 @@
   <header class="page-head">
     <p class="eyebrow">Session {{shortID .Session.ID}} · {{provenance .Session.Provenance}} · {{sessState .Session}}</p>
     <h1>{{.Heading}}</h1>
-    {{with freeSession .Session}}
+    {{$free := freeSession .Session}}
+    {{if $free}}
+    {{with $free}}
     {{if .CuratedTitle}}<p class="entry-kicker">Title generated after the session</p>{{end}}
     <p class="lede">{{.Record.Ending}}</p>
-    {{else if eq (deref .Session.Mode) "free"}}
+    {{end}}
+    {{else}}
+    {{if eq (deref $.Session.Mode) "free"}}
     <p class="small">This snapshot has no detailed ending record. The last recorded step may be incomplete.</p>
     {{else}}
-    {{with .Session.Summary}}<p class="lede">{{.}}</p>{{end}}
+    {{with $.Session.Summary}}<p class="lede">{{.}}</p>{{end}}
+    {{end}}
     {{end}}
     {{template "freshness" .Freshness}}
   </header>

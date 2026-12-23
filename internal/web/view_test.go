@@ -303,7 +303,7 @@ func TestHomeRendersFreeModeFixtureData(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"Gochu is a freerange AI Agent",
+		"Gochu is a local AI agent with a sandbox and no assigned task in free mode.",
 		"/sessions/S-2222222222222222",
 		"plot.png",
 		"First line of note",
