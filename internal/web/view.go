@@ -313,7 +313,10 @@ func buildReplicaOps(health *gochujang.Health, current *gochujang.Current, fresh
 	if lastAt != "" {
 		detail += " · " + DateTime(lastAt)
 	}
-	label := "Gochu last active"
+	if activePhase(lastState) {
+		detail += ". This snapshot cannot confirm whether the run is still active."
+	}
+	label := "Last report"
 	if lastAt == "" {
 		label = "Gochu state"
 	}
@@ -742,6 +745,9 @@ func FuncMap(md *markdown.Renderer) template.FuncMap {
 		"sessionTitle": func(s gochujang.Session) string {
 			return sessionDisplayTitle(s, nil)
 		},
+		"freeSession": freeSession,
+		"sessState":   sessionState,
+		"stepOutcome": stepOutcome,
 		"truncate":    Truncate,
 		"firstLine":   FirstLine,
 		"num":         Num,

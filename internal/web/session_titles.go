@@ -71,9 +71,13 @@ func fallbackSessionTitle(s gochujang.Session) string {
 		base = titleCaseFirst(Humanize(mode)) + " session"
 	}
 	status := strings.ToLower(strings.TrimSpace(s.Status))
+	if activePhase(status) {
+		if deref(s.EndedAt) != "" {
+			return base + " ended"
+		}
+		return base + " at last sync"
+	}
 	switch status {
-	case "running", "restoring", "thinking", "acting", "repairing", "paused":
-		return base + " in progress"
 	case "finished", "completed":
 		return base + " finished"
 	case "interrupted":

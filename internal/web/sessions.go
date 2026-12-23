@@ -48,7 +48,7 @@ func sessionRows(items []gochujang.Session) []SessionRow {
 		rows = append(rows, SessionRow{
 			Session:         sess,
 			Title:           sessionDisplayTitle(sess, nil),
-			StatusLabel:     StatusLabel(sess.Status),
+			StatusLabel:     sessionState(sess),
 			ProvenanceLabel: ProvenanceLabel(sess.Provenance),
 		})
 	}

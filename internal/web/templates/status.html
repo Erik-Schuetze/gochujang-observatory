@@ -38,10 +38,10 @@
     <section class="section status-block">
       <div class="section-head"><h2>Last reported agent state</h2></div>
       <dl class="ledger">
-        <div><dt>State</dt><dd>{{status .Health.Gochujang.State}}</dd></div>
+        <div><dt>Snapshot state</dt><dd>{{status .Health.Gochujang.State}}</dd></div>
         {{with .Health.Gochujang.LastReportedState}}<div><dt>Last reported</dt><dd>{{status .}}</dd></div>{{end}}
         {{with .Health.Gochujang.LastReportedAt}}<div><dt>Reported at</dt><dd><time datetime="{{.}}">{{dateTime .}}</time> · {{relative .}}</dd></div>{{end}}
-        {{with .Health.Gochujang.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{status .Status}}</dd></div>{{end}}
+        {{with .Health.Gochujang.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{sessState .}}</dd></div>{{end}}
         <div><dt>Pause requested</dt><dd>{{if .Health.Gochujang.PauseRequested}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Stop requested</dt><dd>{{if .Health.Gochujang.StopRequested}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Status export</dt><dd>{{if .Health.Gochujang.StatusExport.Available}}{{.Health.Gochujang.StatusExport.Source}}{{else}}unavailable{{end}}</dd></div>

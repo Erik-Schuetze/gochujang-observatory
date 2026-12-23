@@ -1,14 +1,29 @@
 {{define "session"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap record-page">
   <header class="page-head">
-    <p class="eyebrow">Session {{shortID .Session.ID}} · {{provenance .Session.Provenance}} · {{status .Session.Status}}</p>
+    <p class="eyebrow">Session {{shortID .Session.ID}} · {{provenance .Session.Provenance}} · {{sessState .Session}}</p>
     <h1>{{.Heading}}</h1>
+    {{with freeSession .Session}}
+    {{if .CuratedTitle}}<p class="entry-kicker">Title generated after the session</p>{{end}}
+    <p class="lede">{{.Record.Ending}}</p>
+    {{else if eq (deref .Session.Mode) "free"}}
+    <p class="small">This snapshot has no detailed ending record. The last recorded step may be incomplete.</p>
+    {{else}}
     {{with .Session.Summary}}<p class="lede">{{.}}</p>{{end}}
+    {{end}}
     {{template "freshness" .Freshness}}
   </header>
 
   <div class="record-grid">
     <div>
+      {{with freeSession .Session}}
+      <section class="section">
+        <div class="section-head"><h2>What happened</h2><a class="quiet-link" href="/activity?session_id={{$.Session.ID}}">View steps →</a></div>
+        <p>{{.Record.Activity}}</p>
+        {{if .Record.ToolErrors}}<p class="small">{{plural .Record.ToolErrors "tool call returned an error" "tool calls returned errors"}}. Counts include failed attempts.</p>{{end}}
+        <p class="entry-meta">{{plural .Record.ModelCalls "model response" "model responses"}} · {{numP .Record.ModelSeconds 1}} s across returned responses · {{if .Record.CompletionEstimated}}about {{end}}{{plural .Record.CompletionTokens "generated token" "generated tokens"}}</p>
+      </section>
+      {{end}}
       <section class="section">
         <div class="section-head"><h2>Episodes</h2><span class="count">{{len .Episodes}}</span></div>
         {{if .Episodes}}
@@ -68,10 +83,10 @@
         <div class="section-head"><h2>Recent activity</h2><a class="quiet-link" href="/activity?session_id={{.Session.ID}}">Raw activity →</a></div>
         {{if .Activity}}
         <table class="data-table compact lab-table-stack">
-          <thead><tr><th>n</th><th>Phase</th><th>Kind</th><th>Status</th><th>Time</th></tr></thead>
+          <thead><tr><th>n</th><th>Phase</th><th>Kind</th><th>Outcome</th><th>Time</th></tr></thead>
           <tbody>
             {{range .Activity}}
-            <tr><td class="mono" data-label="Step">{{.N}}</td><td data-label="Phase">{{.Phase}}</td><td data-label="Kind"><a href="/activity/{{.ID}}">{{.Kind}}</a></td><td data-label="Status">{{status .Status}}</td><td data-label="Time"><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td></tr>
+            <tr><td class="mono" data-label="Step">{{.N}}</td><td data-label="Phase">{{.Phase}}</td><td data-label="Kind"><a href="/activity/{{.ID}}">{{.Kind}}</a></td><td data-label="Outcome">{{stepOutcome .}}</td><td data-label="Time"><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td></tr>
             {{end}}
           </tbody>
         </table>
@@ -84,15 +99,23 @@
       <dl class="ledger">
         <div><dt>Session id</dt><dd class="mono">{{.Session.ID}}</dd></div>
         <div><dt>Provenance</dt><dd>{{provenance .Session.Provenance}}</dd></div>
-        <div><dt>Status</dt><dd>{{status .Session.Status}}</dd></div>
+        <div><dt>Status</dt><dd>{{sessState .Session}}</dd></div>
         <div><dt>Started</dt><dd><time datetime="{{.Session.StartedAt}}">{{dateTime .Session.StartedAt}}</time></dd></div>
         {{with .Session.EndedAt}}<div><dt>Ended</dt><dd><time datetime="{{deref .}}">{{dateTime (deref .)}}</time></dd></div>{{end}}
         {{with .Session.DurationSeconds}}<div><dt>Duration</dt><dd>{{numP (derefFloat .) 1}} s</dd></div>{{end}}
         <div><dt>Mode</dt><dd>{{default (deref .Session.Mode) "unknown"}}</dd></div>
         {{with .Session.Trigger}}<div><dt>Trigger</dt><dd>{{deref .}}</dd></div>{{end}}
+        {{with freeSession .Session}}
+        {{with .Context.WindowIndex}}<div><dt>Session in this run</dt><dd>{{.}}</dd></div>{{end}}
+        {{with .Context.WindowID}}<div><dt>Run</dt><dd class="mono">{{.}}</dd></div>{{end}}
+        {{with .Context.Framing}}<div><dt>Prompt</dt><dd>{{humanize .}}</dd></div>{{end}}
+        {{with .Context.ToolProfile}}<div><dt>Tools</dt><dd>{{humanize .}}</dd></div>{{end}}
+        {{with .Context.Effort}}<div><dt>Reasoning effort</dt><dd>{{.}}</dd></div>{{end}}
+        {{end}}
         <div><dt>Last step</dt><dd>{{.Session.LastStep}}</dd></div>
       </dl>
 
+      {{with .Session.Summary}}<details class="rail-details"><summary>Original harness summary</summary><p>{{.}}</p></details>{{end}}
       {{with jsonPairs .Session.ModelMeta}}
       <details class="rail-details"><summary>Model metadata</summary>{{template "jsonpairs" .}}</details>
       {{end}}

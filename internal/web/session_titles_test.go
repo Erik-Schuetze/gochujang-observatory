@@ -55,7 +55,7 @@ func TestSessionDisplayTitle(t *testing.T) {
 	}
 
 	running := gochujang.Session{ID: id, Mode: &mode, Status: "running"}
-	if got := sessionDisplayTitle(running, nil); got != "Free session in progress" {
+	if got := sessionDisplayTitle(running, nil); got != "Free session at last sync" {
 		t.Fatalf("running fallback=%q", got)
 	}
 	interrupted := gochujang.Session{ID: id, Mode: &mode, Status: "interrupted"}
@@ -87,7 +87,7 @@ func TestHomeIntroIsPresentWithoutEmDash(t *testing.T) {
 		t.Fatal("home intro div is not closed")
 	}
 	intro := out[start : start+end]
-	if !strings.Contains(intro, "Gochu is a freerange AI Agent that got its own sandbox to be free and explore. This observatory gives you insights in what it is doing with its time.") {
+	if !strings.Contains(intro, "Gochu is a local AI agent with a sandbox and no assigned task in free mode. It runs when the host computer is available. This archive shows what the harness recorded, including sessions that ended without a tool call.") {
 		t.Fatalf("home intro copy missing: %s", intro)
 	}
 	if strings.Contains(intro, "—") || strings.Contains(intro, "–") {
@@ -158,5 +158,40 @@ func TestImageArtifactClassificationAndTemplate(t *testing.T) {
 	want := `<img src="/artifacts/ART-0123456789abcdef/content" alt="plot.png"`
 	if !strings.Contains(out, want) {
 		t.Fatalf("image artifact did not render <img>: %s", out[:800])
+	}
+}
+
+func TestFreeSessionEvidence(t *testing.T) {
+	srv := testServer(t)
+	mode := "free"
+	s := gochujang.Session{
+		ID: "S-1111111111111111", Mode: &mode, Status: "token_budget",
+		Config: json.RawMessage(`{"context":{"framing":"minimal","window_index":2},
+			"free_record":{"version":1,"end":"truncated","model_calls":6,
+			"completion_tokens":4200,"model_seconds":92.4,"actions":{"fs_list":3,"fs_read":1}}}`),
+	}
+	if sessionState(s) != "generation cut short" {
+		t.Fatal("lost the backend length limit")
+	}
+	var buf bytes.Buffer
+	page := SessionPage{
+		Base:    newBase("/sessions/"+s.ID, "test", "desc", "test", "abc", "test"),
+		Session: s,
+		Heading: "Workspace",
+	}
+	if err := srv.templates.ExecuteTemplate(&buf, "session", page); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"length limit", "3 directory listings", "1 file read", "92.4 s", "Session in this run"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+	s.Config = json.RawMessage(`{"free_record":{"version":2}}`)
+	s.Status = "thinking"
+	stamp := "2026-12-23T12:00:00Z"
+	s.EndedAt = &stamp
+	if freeSession(s) != nil || sessionState(s) != "ended · final status unconfirmed" {
+		t.Fatal("unsupported or inconsistent record attributed a live state")
 	}
 }

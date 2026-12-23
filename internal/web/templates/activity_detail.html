@@ -1,7 +1,7 @@
 {{define "activity_detail"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap record-page">
   <header class="page-head">
-    <p class="eyebrow">Raw step {{.Step.N}} · {{.Step.Phase}} · {{.Step.Kind}} · {{status .Step.Status}}</p>
+    <p class="eyebrow">Raw step {{.Step.N}} · {{.Step.Phase}} · {{.Step.Kind}} · {{stepOutcome .Step}}</p>
     <h1>Step {{.Step.N}}</h1>
     <p class="lede">A raw harness step. Tool arguments may be Gochu's words; results are harness records.</p>
     {{template "freshness" .Freshness}}
@@ -18,7 +18,7 @@
         <section class="section"><div class="section-head"><h2>Assistant text</h2></div><pre class="console model-text">{{.}}</pre></section>
         {{end}}
         {{with .Detail.Reasoning}}
-        <section class="section"><div class="section-head"><h2>Reasoning excerpt</h2><span class="tag">truncated · model output</span></div><pre class="console model-text">{{.}}</pre></section>
+        <section class="section"><div class="section-head"><h2>Reasoning excerpt</h2><span class="tag">excerpt · model output</span></div><pre class="console model-text">{{.}}</pre></section>
         {{end}}
         {{if .Detail.ToolCalls}}
         <section class="section"><div class="section-head"><h2>Tool calls</h2></div>
@@ -56,7 +56,7 @@
         <div><dt>Session</dt><dd><a href="/sessions/{{.Step.SessionID}}">{{if .Session}}{{sessionTitle .Session}}{{else}}{{shortID .Step.SessionID}}{{end}}</a></dd></div>
         <div><dt>Phase</dt><dd>{{.Step.Phase}}</dd></div>
         <div><dt>Kind</dt><dd>{{.Step.Kind}}</dd></div>
-        <div><dt>Status</dt><dd>{{status .Step.Status}}</dd></div>
+        <div><dt>Status</dt><dd>{{stepOutcome .Step}}</dd></div>
         <div><dt>Recorded</dt><dd><time datetime="{{.Step.CreatedAt}}">{{dateTime .Step.CreatedAt}}</time></dd></div>
         <div><dt>Model text</dt><dd>{{if .Detail.IsModelText}}yes{{else}}no{{end}}</dd></div>
       </dl>

@@ -15,7 +15,7 @@
         {{range $id, $session := .Sessions}}<option value="{{$id}}"{{if eq $root.SessionID $id}} selected{{end}}>{{if $session.ID}}{{sessionTitle $session}} ({{shortID $id}}){{else}}{{shortID $id}}{{end}}</option>{{end}}
       </select>
     </label>
-    <label>Kind <input name="kind" value="{{.Kind}}" placeholder="world_observe"></label>
+    <label>Kind <input name="kind" value="{{.Kind}}" placeholder="fs_read"></label>
     <label>Status
       <select name="status">
         <option value="">all</option>
@@ -29,7 +29,7 @@
 
   {{if .Steps}}
   <table class="data-table activity-table">
-    <thead><tr><th>Step</th><th>Session</th><th>Phase</th><th>Kind</th><th>Status</th><th>Recorded</th></tr></thead>
+    <thead><tr><th>Step</th><th>Session</th><th>Phase</th><th>Kind</th><th>Outcome</th><th>Recorded</th></tr></thead>
     <tbody>
       {{range .Steps}}
       <tr>
@@ -37,7 +37,7 @@
         <td>{{$session := index $root.Sessions .SessionID}}<a href="/sessions/{{.SessionID}}">{{if $session.ID}}{{sessionTitle $session}}{{else}}{{shortID .SessionID}}{{end}}</a></td>
         <td>{{.Phase}}</td>
         <td>{{.Kind}}</td>
-        <td>{{status .Status}}</td>
+        <td>{{stepOutcome .}}</td>
         <td><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td>
       </tr>
       {{end}}

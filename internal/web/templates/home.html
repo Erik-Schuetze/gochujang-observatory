@@ -12,7 +12,7 @@
   </header>
 
   <div class="home-intro">
-    <p>Gochu is a freerange AI Agent that got its own sandbox to be free and explore. This observatory gives you insights in what it is doing with its time.</p>
+    <p>Gochu is a local AI agent with a sandbox and no assigned task in free mode. It runs when the host computer is available. This archive shows what the harness recorded, including sessions that ended without a tool call.</p>
   </div>
 
   {{if not .Freshness.Source}}<p class="warning">The observatory cannot reach Gochujang's API and has no cached records. Sections below may be empty because data is unavailable.</p>{{end}}
@@ -26,6 +26,7 @@
         <li>
           <a href="/sessions/{{.Session.ID}}">{{.Title}}</a>
           <span class="entry-meta">{{.StatusLabel}} · <time datetime="{{.Session.StartedAt}}">{{dateShort .Session.StartedAt}}</time></span>
+          {{with freeSession .Session}}<p class="small">{{.Record.Activity}}{{if .Record.ToolErrors}} · {{plural .Record.ToolErrors "tool error" "tool errors"}}{{end}}</p>{{end}}
         </li>
         {{end}}
       </ul>
