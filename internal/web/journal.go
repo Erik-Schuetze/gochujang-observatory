@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -60,84 +60,84 @@ func (s *Server) journal(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	var (
-		sessions     []gochu.Session
-		episodes     []gochu.Episode
-		notes        []gochu.Note
-		questions    []gochu.Question
-		observations []gochu.Observation
-		experiments  []gochu.Experiment
-		artifacts    []gochu.Artifact
-		theories     []gochu.Theory
-		revisions    []gochu.Revision
-		surprises    []gochu.Surprise
+		sessions     []gochujang.Session
+		episodes     []gochujang.Episode
+		notes        []gochujang.Note
+		questions    []gochujang.Question
+		observations []gochujang.Observation
+		experiments  []gochujang.Experiment
+		artifacts    []gochujang.Artifact
+		theories     []gochujang.Theory
+		revisions    []gochujang.Revision
+		surprises    []gochujang.Surprise
 		meta         cache.Meta
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		v, m, err := s.loadSessions(gctx, gochu.SessionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, m, err := s.loadSessions(gctx, gochujang.SessionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			sessions, meta = v.Items, pick(meta, m)
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, m, err := s.loadEpisodes(gctx, gochu.EpisodeQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, m, err := s.loadEpisodes(gctx, gochujang.EpisodeQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			episodes, meta = v.Items, pick(meta, m)
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, m, err := s.loadNotes(gctx, gochu.NoteQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, m, err := s.loadNotes(gctx, gochujang.NoteQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			notes, meta = v.Items, pick(meta, m)
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, m, err := s.loadQuestions(gctx, gochu.QuestionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, m, err := s.loadQuestions(gctx, gochujang.QuestionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			questions, meta = v.Items, pick(meta, m)
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, m, err := s.loadObservations(gctx, gochu.ObservationQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, m, err := s.loadObservations(gctx, gochujang.ObservationQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			observations, meta = v.Items, pick(meta, m)
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadExperiments(gctx, gochu.ExperimentQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, _, err := s.loadExperiments(gctx, gochujang.ExperimentQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			experiments = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadArtifacts(gctx, gochu.ArtifactQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, _, err := s.loadArtifacts(gctx, gochujang.ArtifactQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			artifacts = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadTheories(gctx, gochu.TheoryQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, _, err := s.loadTheories(gctx, gochujang.TheoryQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			theories = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadRevisions(gctx, gochu.RevisionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, _, err := s.loadRevisions(gctx, gochujang.RevisionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			revisions = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadSurprises(gctx, gochu.SurpriseQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, _, err := s.loadSurprises(gctx, gochujang.SurpriseQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			surprises = v.Items
 		}
@@ -145,7 +145,7 @@ func (s *Server) journal(w http.ResponseWriter, r *http.Request) {
 	})
 	_ = g.Wait()
 
-	smap := make(map[string]gochu.Session, len(sessions))
+	smap := make(map[string]gochujang.Session, len(sessions))
 	for _, v := range sessions {
 		smap[v.ID] = v
 	}
@@ -221,7 +221,7 @@ func (s *Server) journal(w http.ResponseWriter, r *http.Request) {
 		logPreviewEntries = logPreviewEntries[:logPreview]
 	}
 
-	base := s.base(r, "/journal", "Journal — gochu.", "Research notes, episodes, investigations and experiments in the order Gochu recorded them.")
+	base := s.base(r, "/journal", "Journal — gochujang.", "Research notes, episodes, investigations and experiments in the order Gochu recorded them.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "journal", JournalPage{
 		Base:         base,

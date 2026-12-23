@@ -22,7 +22,7 @@ import (
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/config"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/markdown"
 	webassets "github.com/Erik-Schuetze/gochujang-observatory/web"
 	"golang.org/x/time/rate"
@@ -42,7 +42,7 @@ var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 
 type Server struct {
 	cfg       config.Config
-	client    *gochu.Client
+	client    *gochujang.Client
 	store     *cache.Store
 	md        *markdown.Renderer
 	templates *template.Template
@@ -52,7 +52,7 @@ type Server struct {
 	started   time.Time
 }
 
-func New(cfg config.Config, client *gochu.Client, store *cache.Store, log *slog.Logger) (*Server, error) {
+func New(cfg config.Config, client *gochujang.Client, store *cache.Store, log *slog.Logger) (*Server, error) {
 	md := markdown.New()
 	tmpl, err := template.New("root").Funcs(FuncMap(md)).ParseFS(templateFS, "templates/*.html")
 	if err != nil {

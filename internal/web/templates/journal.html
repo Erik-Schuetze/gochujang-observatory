@@ -62,7 +62,7 @@
     {{if .HasMore}}<a href="/journal?type={{queryEscape .Filter}}&offset={{.NextOffset}}">Older →</a>{{else}}<span></span>{{end}}
   </nav>
   {{else if not .Freshness.Source}}
-  <p class="warning">The journal is unavailable: Gochu's API is unreachable and no cached records exist.</p>
+  <p class="warning">The journal is unavailable: Gochujang's API is unreachable and no cached records exist.</p>
   {{else}}
   <p class="empty">{{.EmptyMessage}}</p>
   {{end}}

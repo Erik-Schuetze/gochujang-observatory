@@ -12,7 +12,7 @@ import (
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/config"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 func newArtifactServer(t *testing.T, contentType string, body []byte,
@@ -39,7 +39,7 @@ func newArtifactServer(t *testing.T, contentType string, body []byte,
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := gochu.New(gochu.Options{
+	client, err := gochujang.New(gochujang.Options{
 		BaseURL: base, Token: "test-token-0123456789", Timeout: 5 * time.Second,
 	})
 	if err != nil {

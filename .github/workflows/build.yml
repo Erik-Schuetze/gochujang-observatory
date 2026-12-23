@@ -27,11 +27,11 @@ jobs:
         run: go test -mod=vendor -race ./...
       - name: Boundary check
         # The observatory must never gain a database, shell or SSH dependency.
-        # cmd/gochu-ingest and internal/ingest intentionally use database/sql
+        # cmd/gochujang-ingest and internal/ingest intentionally use database/sql
         # (modernc.org/sqlite) on the receiving side and are checked separately.
         run: |
           if grep -RInE 'database/sql|os/exec|golang.org/x/crypto/ssh|go-sqlite3' \
-            cmd/observatory internal/web internal/cache internal/gochu \
+            cmd/observatory internal/web internal/cache internal/gochujang \
             internal/config internal/chart internal/markdown; then
             echo "forbidden dependency or import found" >&2
             exit 1
@@ -94,7 +94,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/erik-schuetze/gochu-ingest
+          images: ghcr.io/erik-schuetze/gochujang-ingest
           tags: |
             type=sha,prefix=sha-
             type=semver,pattern={{version}}
@@ -114,4 +114,4 @@ jobs:
           cache-from: type=gha,scope=ingest
           cache-to: type=gha,mode=max,scope=ingest
       - name: Image digest
-        run: echo "ghcr.io/erik-schuetze/gochu-ingest@${{ steps.build.outputs.digest }}"
+        run: echo "ghcr.io/erik-schuetze/gochujang-ingest@${{ steps.build.outputs.digest }}"

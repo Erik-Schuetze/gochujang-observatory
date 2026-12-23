@@ -7,12 +7,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 // searchResultTitle prefers a recorded human title, then the first readable
 // line of the record. It never falls back to a raw identifier.
-func searchResultTitle(item gochu.MemorySearchItem) string {
+func searchResultTitle(item gochujang.MemorySearchItem) string {
 	if t := strings.TrimSpace(item.Title); t != "" {
 		return t
 	}
@@ -30,7 +30,7 @@ func searchResultTitle(item gochu.MemorySearchItem) string {
 	return "Untitled " + searchKindLabel(memoryKind(item))
 }
 
-func memoryKind(item gochu.MemorySearchItem) string {
+func memoryKind(item gochujang.MemorySearchItem) string {
 	if k := strings.TrimSpace(item.MemoryKind); k != "" {
 		return k
 	}
@@ -71,13 +71,13 @@ func firstNonEmpty(values ...string) string {
 type SessionGroup struct {
 	Label    string
 	Hint     string
-	Sessions []gochu.Session
+	Sessions []gochujang.Session
 }
 
-func archiveSessionGroups(sessions []gochu.Session) []SessionGroup {
-	real := make([]gochu.Session, 0)
-	calibration := make([]gochu.Session, 0)
-	unknown := make([]gochu.Session, 0)
+func archiveSessionGroups(sessions []gochujang.Session) []SessionGroup {
+	real := make([]gochujang.Session, 0)
+	calibration := make([]gochujang.Session, 0)
+	unknown := make([]gochujang.Session, 0)
 	for _, s := range sessions {
 		switch strings.ToLower(strings.TrimSpace(s.Provenance)) {
 		case "real":
@@ -106,7 +106,7 @@ func archiveSessionGroups(sessions []gochu.Session) []SessionGroup {
 	return groups
 }
 
-func sortSessions(items []gochu.Session) {
+func sortSessions(items []gochujang.Session) {
 	sort.SliceStable(items, func(i, j int) bool {
 		return ParseTime(items[i].StartedAt).After(ParseTime(items[j].StartedAt))
 	})
@@ -127,8 +127,8 @@ func archivalSession(provenance string) bool {
 	}
 }
 
-func filterArchivalExperiments(items []gochu.Experiment, sessions map[string]gochu.Session) []gochu.Experiment {
-	out := make([]gochu.Experiment, 0)
+func filterArchivalExperiments(items []gochujang.Experiment, sessions map[string]gochujang.Session) []gochujang.Experiment {
+	out := make([]gochujang.Experiment, 0)
 	for _, e := range items {
 		if e.SessionID == nil {
 			continue
@@ -141,8 +141,8 @@ func filterArchivalExperiments(items []gochu.Experiment, sessions map[string]goc
 	return out
 }
 
-func filterArchivalArtifacts(items []gochu.Artifact, sessions map[string]gochu.Session) []gochu.Artifact {
-	out := make([]gochu.Artifact, 0)
+func filterArchivalArtifacts(items []gochujang.Artifact, sessions map[string]gochujang.Session) []gochujang.Artifact {
+	out := make([]gochujang.Artifact, 0)
 	for _, a := range items {
 		if a.SessionID == nil {
 			continue
@@ -155,7 +155,7 @@ func filterArchivalArtifacts(items []gochu.Artifact, sessions map[string]gochu.S
 	return out
 }
 
-func sourcesScopeLabel(sources *gochu.SourceBreakdown) string {
+func sourcesScopeLabel(sources *gochujang.SourceBreakdown) string {
 	if sources == nil {
 		return ""
 	}
@@ -175,8 +175,8 @@ func sourcesScopeLabel(sources *gochu.SourceBreakdown) string {
 // archiveObservationGroups groups raw observations by world. Calibration
 // records are labeled as such and remain directly reachable. Mock-session
 // observations are marked from the session ledger, never inferred from prose.
-func archiveObservationGroups(items []gochu.Observation, sessions map[string]gochu.Session) []ObservationGroup {
-	byWorld := map[string][]gochu.Observation{}
+func archiveObservationGroups(items []gochujang.Observation, sessions map[string]gochujang.Session) []ObservationGroup {
+	byWorld := map[string][]gochujang.Observation{}
 	for _, o := range items {
 		byWorld[o.World] = append(byWorld[o.World], o)
 	}
@@ -227,7 +227,7 @@ type ArchiveStat struct {
 	Href  string
 }
 
-func archiveStats(sessions []gochu.Session, observations []gochu.Observation, notes []gochu.Note, retrieval []gochu.RetrievalEntry) []ArchiveStat {
+func archiveStats(sessions []gochujang.Session, observations []gochujang.Observation, notes []gochujang.Note, retrieval []gochujang.RetrievalEntry) []ArchiveStat {
 	return []ArchiveStat{
 		{Label: "Sessions", Count: len(sessions), Href: "/journal?type=session"},
 		{Label: "Observations", Count: len(observations), Href: "#archive-observations"},

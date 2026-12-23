@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 const (
@@ -119,7 +119,7 @@ func entryFirstLine(s string) string {
 
 // entryEpisodeBody cleans harness bookkeeping out of episode summaries. The
 // full record stays on the episode page; the journal shows a plain description.
-func entryEpisodeBody(v gochu.Episode) string {
+func entryEpisodeBody(v gochujang.Episode) string {
 	if HasTag(v.Tags, "harness-generated") {
 		return "Harness-generated recap of a session that ended without an accepted checkpoint."
 	}

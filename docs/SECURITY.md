@@ -3,7 +3,7 @@
 ## Threat model
 
 Assets: the ingest write token; the API read token; canonical research records;
-Gochu-generated artifacts; the cluster namespace; the public site's integrity;
+Gochujang-generated artifacts; the cluster namespace; the public site's integrity;
 the durable research volume.
 
 Adversaries: a network attacker on the public path; a malicious or compromised
@@ -23,10 +23,10 @@ isolation.
 - The observatory is a separate process in k3s and talks only to the in-cluster
   read-only `/v1` API. It has no database, workspace mount, SSH, shell,
   scheduler or model calls.
-- `gochu-api` is a replica-only read path. It opens a pinned generation with
+- `gochujang-api` is a replica-only read path. It opens a pinned generation with
   `mode=ro&immutable=1`, mounts `/data` read-only, and can restart independently
   of ingestion.
-- `gochu-ingest` is the only write surface. It is authenticated, rate-limited by
+- `gochujang-ingest` is the only write surface. It is authenticated, rate-limited by
   the ingress path's narrow scope, and cannot modify an active generation.
 - The cluster never initiates a connection into `192.0.2.0/24`. NetworkPolicy
   has no LAN egress rule; publication is workstation→Caddy over HTTPS.
@@ -34,11 +34,11 @@ isolation.
 ## Tokens
 
 - Two independent 32-byte random tokens:
-  - `GOCHU_INGEST_TOKEN` (`gochu-ingest-secrets`) — publisher → ingestion.
-  - `GOCHU_API_TOKEN` (`gochu-api-read-secrets`) — observatory → replica API.
+  - `GOCHUJANG_INGEST_TOKEN` (`gochujang-ingest-secrets`) — publisher → ingestion.
+  - `GOCHUJANG_API_TOKEN` (`gochujang-api-read-secrets`) — observatory → replica API.
 - Neither token is accepted in the other role.
 - Tokens live only in Kubernetes Secrets, the process environment, and the
-  workstation file `~/.config/gochu/publish.env` (mode 0600, outside every
+  workstation file `~/.config/gochujang/publish.env` (mode 0600, outside every
   repository). They are never templated, logged, cached, placed in URLs or sent
   to the browser.
 - The observatory fails closed if a non-loopback API URL has no token; the
@@ -48,7 +48,7 @@ isolation.
 
 ## Ingestion validation
 
-`gochu-ingest` (see `internal/ingest`) enforces, in order:
+`gochujang-ingest` (see `internal/ingest`) enforces, in order:
 
 - bearer authentication on every data endpoint (health exempt for probes);
 - bounded bodies: manifest 8 MiB, artifact 100 MiB, generation 1 GiB;
@@ -57,7 +57,7 @@ isolation.
 - canonical manifest core (`ensure_ascii=False, sort_keys=True,
   separators=(",",":")` equivalent), recomputed `manifest_sha256` and
   `g-<sequence>-<hash16>`; a mismatch is `422`;
-- fixed relative paths (`snapshot/gochu.db`, `status/status.json`), no user
+- fixed relative paths (`snapshot/gochujang.db`, `status/status.json`), no user
   path traverses the filesystem; generation ids and artifact addresses are
   regex-validated;
 - exact size and SHA-256 of the snapshot, status and every non-missing artifact;
@@ -80,7 +80,7 @@ cannot replace an active generation.
 
 ## Replica read path
 
-- `gochu-api` mounts the research volume read-only (`readOnly: true`) and opens
+- `gochujang-api` mounts the research volume read-only (`readOnly: true`) and opens
   SQLite with `mode=ro&immutable=1` plus `PRAGMA query_only=ON`.
 - A request reads `current.json` once and pins that generation for its lifetime;
   superseded generations are retained long enough that an in-flight request
@@ -138,7 +138,7 @@ same-origin. No CDN, analytics or telemetry.
 ## Caching
 
 - Snapshots are normalized JSON, atomic temp+rename, mode 0600, under
-  `/var/cache/gochu` (a 64 MiB Longhorn RWO PVC), never on the research volume.
+  `/var/cache/gochujang` (a 64 MiB Longhorn RWO PVC), never on the research volume.
 - No tokens, cookies, raw upstream payloads or 4xx/5xx bodies are cached.
 - Cache keys are SHA-256 filenames; max 64 MiB / 500 files.
 - Cached views are labeled; stale replication and last-known state are never
@@ -182,8 +182,8 @@ same-origin. No CDN, analytics or telemetry.
 
 ## Public exposure
 
-`gochu.erik-schuetze.dev` is public by explicit user authorization. The site is
-read-only, sanitized and has no controls. `gochu-ingest.erik-schuetze.dev` is a
+`gochujang.erik-schuetze.dev` is public by explicit user authorization. The site is
+read-only, sanitized and has no controls. `gochujang-ingest.erik-schuetze.dev` is a
 token-authenticated write surface with no browser UI; it is not linked from the
 site. If privacy is desired later, add Caddy `basic_auth` to the observatory or
 an app login as a separate, reviewed change; do not weaken the read-only

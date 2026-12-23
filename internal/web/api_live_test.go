@@ -13,7 +13,7 @@ import (
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/config"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 const v2CurrentFixture = `{
@@ -57,7 +57,7 @@ func TestAPILiveValidV2CurrentStaysLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := gochu.New(gochu.Options{BaseURL: u, Timeout: time.Second})
+	client, err := gochujang.New(gochujang.Options{BaseURL: u, Timeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestRequestIDSanitized(t *testing.T) {
 }
 
 func TestCacheDirLabelHidesContainerPath(t *testing.T) {
-	if got := cacheDirLabel("/var/cache/gochu"); got != "gochu" {
+	if got := cacheDirLabel("/var/cache/gochujang"); got != "gochujang" {
 		t.Fatalf("cacheDirLabel=%q", got)
 	}
 	if got := cacheDirLabel(""); got != "memory only" {
@@ -172,7 +172,7 @@ func TestCacheDirLabelHidesContainerPath(t *testing.T) {
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	u, _ := url.Parse("http://127.0.0.1:1/v1")
-	client, err := gochu.New(gochu.Options{BaseURL: u, Timeout: time.Second})
+	client, err := gochujang.New(gochujang.Options{BaseURL: u, Timeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -25,10 +25,10 @@ func (s *Server) apiLive(w http.ResponseWriter, r *http.Request) {
 
 	start := time.Now()
 	var (
-		current gochu.Current
+		current gochujang.Current
 		cmeta   cache.Meta
 		cerr    error
-		health  *gochu.Health
+		health  *gochujang.Health
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
@@ -48,8 +48,8 @@ func (s *Server) apiLive(w http.ResponseWriter, r *http.Request) {
 	ops := BuildOps(health, &current, fresh)
 	upstreamOK := fresh.Source == "live" || fresh.Source == "fresh"
 
-	var statusData *gochu.StatusData
-	if v, err := gochu.ParseStatus(current.Status); err == nil {
+	var statusData *gochujang.StatusData
+	if v, err := gochujang.ParseStatus(current.Status); err == nil {
 		statusData = v
 	}
 	latest := make([]string, 0, 4)
@@ -76,8 +76,8 @@ func (s *Server) apiLive(w http.ResponseWriter, r *http.Request) {
 	var lastAction any
 	if statusData != nil && statusData.LastAction != nil {
 		lastAction = statusData.LastAction
-	} else if health != nil && health.Gochu.LastStep != nil {
-		lastAction = health.Gochu.LastStep
+	} else if health != nil && health.Gochujang.LastStep != nil {
+		lastAction = health.Gochujang.LastStep
 	}
 
 	resp := map[string]any{
@@ -120,7 +120,7 @@ func formatLiveTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-func liveSession(s *gochu.Session) any {
+func liveSession(s *gochujang.Session) any {
 	if s == nil {
 		return nil
 	}
@@ -140,10 +140,10 @@ func liveErrorClass(err error, meta cache.Meta) string {
 	if err == nil {
 		return ""
 	}
-	if gochu.IsAuthError(err) {
+	if gochujang.IsAuthError(err) {
 		return "auth"
 	}
-	if gochu.IsUnavailable(err) {
+	if gochujang.IsUnavailable(err) {
 		return "database_unavailable"
 	}
 	if strings.Contains(err.Error(), "unreachable") {
@@ -156,7 +156,7 @@ func liveErrorClass(err error, meta cache.Meta) string {
 
 func (s *Server) artifactContent(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -175,12 +175,12 @@ func (s *Server) artifactContent(w http.ResponseWriter, r *http.Request) {
 	resp, err := s.client.ArtifactContent(ctx, id, r.Header.Get("If-None-Match"))
 	if err != nil {
 		switch {
-		case gochu.IsNotFound(err):
+		case gochujang.IsNotFound(err):
 			http.Error(w, "Artifact unavailable.", http.StatusNotFound)
-		case gochu.IsAuthError(err):
+		case gochujang.IsAuthError(err):
 			http.Error(w, "Artifact unavailable.", http.StatusBadGateway)
 		default:
-			http.Error(w, "Artifact unavailable while Gochu is unreachable.", http.StatusServiceUnavailable)
+			http.Error(w, "Artifact unavailable while Gochujang is unreachable.", http.StatusServiceUnavailable)
 		}
 		return
 	}
@@ -215,7 +215,7 @@ func (s *Server) artifactContent(w http.ResponseWriter, r *http.Request) {
 	}
 	if cl := resp.Header.Get("Content-Length"); cl != "" {
 		// Reject obviously oversized artifacts before starting the stream.
-		if n, ok := parseContentLength(cl); ok && n > gochu.MaxArtifactBytes {
+		if n, ok := parseContentLength(cl); ok && n > gochujang.MaxArtifactBytes {
 			http.Error(w, "Artifact is too large to proxy.", http.StatusRequestEntityTooLarge)
 			return
 		}
@@ -233,7 +233,7 @@ func (s *Server) artifactContent(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
-	_, _ = io.CopyN(w, resp.Body, gochu.MaxArtifactBytes+1)
+	_, _ = io.CopyN(w, resp.Body, gochujang.MaxArtifactBytes+1)
 }
 
 func copyHeader(w http.ResponseWriter, resp *http.Response, key string) {

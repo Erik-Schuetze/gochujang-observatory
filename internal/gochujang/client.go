@@ -1,4 +1,4 @@
-package gochu
+package gochujang
 
 import (
 	"context"
@@ -39,7 +39,7 @@ type Options struct {
 
 func New(opts Options) (*Client, error) {
 	if opts.BaseURL == nil {
-		return nil, errors.New("gochu: base URL is required")
+		return nil, errors.New("gochujang: base URL is required")
 	}
 	if opts.Timeout <= 0 {
 		opts.Timeout = 6 * time.Second
@@ -67,7 +67,7 @@ func New(opts Options) (*Client, error) {
 	}, nil
 }
 
-// APIError is a structured error returned by Gochu's API.
+// APIError is a structured error returned by Gochujang's API.
 type APIError struct {
 	Status  int
 	Code    string
@@ -76,9 +76,9 @@ type APIError struct {
 
 func (e *APIError) Error() string {
 	if e.Code == "" {
-		return fmt.Sprintf("gochu api: HTTP %d: %s", e.Status, e.Message)
+		return fmt.Sprintf("gochujang api: HTTP %d: %s", e.Status, e.Message)
 	}
-	return fmt.Sprintf("gochu api: HTTP %d %s: %s", e.Status, e.Code, e.Message)
+	return fmt.Sprintf("gochujang api: HTTP %d %s: %s", e.Status, e.Code, e.Message)
 }
 
 func IsNotFound(err error) bool {
@@ -99,7 +99,7 @@ func IsUnavailable(err error) bool {
 // OfflineError means the observatory could not reach the API at all.
 type OfflineError struct{ Err error }
 
-func (e *OfflineError) Error() string { return "gochu api unreachable: " + e.Err.Error() }
+func (e *OfflineError) Error() string { return "gochujang api unreachable: " + e.Err.Error() }
 func (e *OfflineError) Unwrap() error { return e.Err }
 
 // UnavailableError carries the complete health body returned with a 503.
@@ -120,7 +120,7 @@ func (c *Client) do(ctx context.Context, path string, q url.Values, accept, ifNo
 		return nil, err
 	}
 	req.Header.Set("Accept", accept)
-	req.Header.Set("User-Agent", "gochu-observatory/"+c.version)
+	req.Header.Set("User-Agent", "gochujang-observatory/"+c.version)
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
@@ -147,7 +147,7 @@ func (c *Client) getJSON(ctx context.Context, path string, q url.Values, out any
 		return &OfflineError{Err: err}
 	}
 	if len(body) > maxJSONBytes {
-		return errors.New("gochu api: response exceeded size limit")
+		return errors.New("gochujang api: response exceeded size limit")
 	}
 
 	if resp.StatusCode == http.StatusNotModified {
@@ -157,10 +157,10 @@ func (c *Client) getJSON(ctx context.Context, path string, q url.Values, out any
 		return decodeAPIError(resp.StatusCode, body)
 	}
 	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(strings.ToLower(ct), "application/json") {
-		return fmt.Errorf("gochu api: unexpected content type %q", ct)
+		return fmt.Errorf("gochujang api: unexpected content type %q", ct)
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("gochu api: malformed JSON: %w", err)
+		return fmt.Errorf("gochujang api: malformed JSON: %w", err)
 	}
 	return nil
 }
@@ -211,7 +211,7 @@ func (c *Client) Health(ctx context.Context) (Health, error) {
 	var h Health
 	if len(body) > 0 {
 		if err := json.Unmarshal(body, &h); err != nil {
-			return Health{}, fmt.Errorf("gochu api: malformed health response: %w", err)
+			return Health{}, fmt.Errorf("gochujang api: malformed health response: %w", err)
 		}
 	}
 	if resp.StatusCode == http.StatusServiceUnavailable {
@@ -249,7 +249,7 @@ func (c *Client) Sync(ctx context.Context) (Sync, error) {
 	}
 	var v Sync
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return Sync{}, fmt.Errorf("gochu api: malformed sync response: %w", err)
+		return Sync{}, fmt.Errorf("gochujang api: malformed sync response: %w", err)
 	}
 	return v, nil
 }

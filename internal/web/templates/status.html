@@ -3,9 +3,9 @@
   <header class="page-head">
     <p class="eyebrow">Operational status</p>
     <h1>Status</h1>
-    <p class="lede">The observatory's own view of Gochu's API, the last replicated snapshot and the agent state the harness last reported.</p>
+    <p class="lede">The observatory's own view of Gochujang's API, the last replicated snapshot and the agent state the harness last reported.</p>
     {{template "freshness" .Freshness}}
-    {{if not .Freshness.Source}}<p class="quiet-empty">Gochu's API is unreachable right now. Cached values appear below where available.</p>{{end}}
+    {{if not .Freshness.Source}}<p class="quiet-empty">Gochujang's API is unreachable right now. Cached values appear below where available.</p>{{end}}
   </header>
 
   <div class="status-grid">
@@ -20,7 +20,7 @@
         <div><dt>Read-only</dt><dd>{{if .Health.API.ReadOnly}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Authentication required</dt><dd>{{if .Health.API.AuthRequired}}yes{{else}}no{{end}}</dd></div>
       </dl>
-      <p class="small">The observatory could not reach Gochu's health endpoint just now. These values are from the last successful check, and describe the API process, not the agent's current activity.</p>
+      <p class="small">The observatory could not reach Gochujang's health endpoint just now. These values are from the last successful check, and describe the API process, not the agent's current activity.</p>
       {{else}}
       <dl class="ledger">
         <div><dt>API process</dt><dd>{{if eq .Health.Status "ok"}}reachable{{else}}{{default .Health.Status "unreachable"}}{{end}}</dd></div>
@@ -30,7 +30,7 @@
         <div><dt>Read-only</dt><dd>{{if .Health.API.ReadOnly}}yes{{else}}no{{end}}</dd></div>
         <div><dt>Authentication required</dt><dd>{{if .Health.API.AuthRequired}}yes{{else}}no{{end}}</dd></div>
       </dl>
-      <p class="small">The observatory's most recent request to Gochu's health endpoint. It describes the API process, not the agent's current activity.</p>
+      <p class="small">The observatory's most recent request to Gochujang's health endpoint. It describes the API process, not the agent's current activity.</p>
       {{with .LastError}}<p class="small">{{.}}</p>{{end}}
       {{end}}
     </section>
@@ -38,16 +38,16 @@
     <section class="section status-block">
       <div class="section-head"><h2>Last reported agent state</h2></div>
       <dl class="ledger">
-        <div><dt>State</dt><dd>{{status .Health.Gochu.State}}</dd></div>
-        {{with .Health.Gochu.LastReportedState}}<div><dt>Last reported</dt><dd>{{status .}}</dd></div>{{end}}
-        {{with .Health.Gochu.LastReportedAt}}<div><dt>Reported at</dt><dd><time datetime="{{.}}">{{dateTime .}}</time> · {{relative .}}</dd></div>{{end}}
-        {{with .Health.Gochu.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{status .Status}}</dd></div>{{end}}
-        <div><dt>Pause requested</dt><dd>{{if .Health.Gochu.PauseRequested}}yes{{else}}no{{end}}</dd></div>
-        <div><dt>Stop requested</dt><dd>{{if .Health.Gochu.StopRequested}}yes{{else}}no{{end}}</dd></div>
-        <div><dt>Status export</dt><dd>{{if .Health.Gochu.StatusExport.Available}}{{.Health.Gochu.StatusExport.Source}}{{else}}unavailable{{end}}</dd></div>
-        <div><dt>Export age</dt><dd>{{numP .Health.Gochu.StatusExport.AgeSeconds 0}} s{{if .Health.Gochu.StatusExport.Stale}} · stale{{end}}</dd></div>
+        <div><dt>State</dt><dd>{{status .Health.Gochujang.State}}</dd></div>
+        {{with .Health.Gochujang.LastReportedState}}<div><dt>Last reported</dt><dd>{{status .}}</dd></div>{{end}}
+        {{with .Health.Gochujang.LastReportedAt}}<div><dt>Reported at</dt><dd><time datetime="{{.}}">{{dateTime .}}</time> · {{relative .}}</dd></div>{{end}}
+        {{with .Health.Gochujang.Session}}<div><dt>Session</dt><dd><a href="/sessions/{{.ID}}">{{shortID .ID}}</a> · {{status .Status}}</dd></div>{{end}}
+        <div><dt>Pause requested</dt><dd>{{if .Health.Gochujang.PauseRequested}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Stop requested</dt><dd>{{if .Health.Gochujang.StopRequested}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Status export</dt><dd>{{if .Health.Gochujang.StatusExport.Available}}{{.Health.Gochujang.StatusExport.Source}}{{else}}unavailable{{end}}</dd></div>
+        <div><dt>Export age</dt><dd>{{numP .Health.Gochujang.StatusExport.AgeSeconds 0}} s{{if .Health.Gochujang.StatusExport.Stale}} · stale{{end}}</dd></div>
       </dl>
-      <p class="small">Gochu reports this state in its status export. The observatory reads the export; it does not poll the agent.</p>
+      <p class="small">Gochujang reports this state in its status export. The observatory reads the export; it does not poll the agent.</p>
       {{with .StatusData}}
       <details class="technical-details">
         <summary>Reported counts and budgets</summary>
@@ -73,9 +73,9 @@
       </dl>
       <p class="small">The last validated snapshot this observatory received. It does not report whether Gochu is running now.</p>
       {{else}}{{if .Freshness.IsCached}}
-      <p class="small">No replication metadata was present in the last successful response. Gochu's API serves its database directly in live mode.</p>
+      <p class="small">No replication metadata was present in the last successful response. Gochujang's API serves its database directly in live mode.</p>
       {{else}}
-      <p class="small">No replication metadata is present. Gochu's API is serving its database directly.</p>
+      <p class="small">No replication metadata is present. Gochujang's API is serving its database directly.</p>
       {{end}}{{end}}
     </section>
 
@@ -129,7 +129,7 @@
     <div class="status-metrics">
       <details class="inline-details"><summary>API process</summary><pre class="console">{{jsonPretty .Metrics.API}}</pre></details>
       <details class="inline-details"><summary>Database</summary><pre class="console">{{jsonPretty .Metrics.Database}}</pre></details>
-      <details class="inline-details"><summary>Gochu</summary><pre class="console">{{jsonPretty .Metrics.Gochu}}</pre></details>
+      <details class="inline-details"><summary>Gochujang</summary><pre class="console">{{jsonPretty .Metrics.Gochujang}}</pre></details>
       <details class="inline-details"><summary>Host resources</summary><pre class="console">{{jsonPretty .Metrics.Resources}}</pre></details>
     </div>
   </details>

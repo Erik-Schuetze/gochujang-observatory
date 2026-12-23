@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 // ------------------------------------------------------------- laboratory view
@@ -24,11 +24,11 @@ import (
 // featuredExperiment picks the experiment the workshop should lead with. A
 // recorded conclusion takes precedence; otherwise the most recent experiment is
 // still shown, with its missing conclusion stated plainly.
-func featuredExperiment(items []gochu.Experiment) *gochu.Experiment {
+func featuredExperiment(items []gochujang.Experiment) *gochujang.Experiment {
 	if len(items) == 0 {
 		return nil
 	}
-	var best *gochu.Experiment
+	var best *gochujang.Experiment
 	for i := range items {
 		v := &items[i]
 		if v.Conclusion == nil || strings.TrimSpace(*v.Conclusion) == "" {
@@ -199,7 +199,7 @@ const (
 
 // ArtifactView is the content-aware presentation of one registered artifact.
 type ArtifactView struct {
-	Artifact gochu.Artifact
+	Artifact gochujang.Artifact
 
 	Class       string // image, markdown, code, json, csv, text, binary, unavailable
 	Language    string
@@ -276,7 +276,7 @@ func baseContentType(ct string) string {
 	return strings.ToLower(strings.TrimSpace(ct))
 }
 
-func artifactClass(a gochu.Artifact, contentType string) (string, string) {
+func artifactClass(a gochujang.Artifact, contentType string) (string, string) {
 	if !a.Retrievable || !a.File.Retrievable {
 		return "unavailable", ""
 	}
@@ -315,7 +315,7 @@ func isSafeImage(ct string) bool {
 // artifactView classifies an artifact and, for text-like content, reads a
 // bounded preview through the read-only API. Images and binaries are left to
 // the existing content proxy.
-func (s *Server) artifactView(ctx context.Context, a gochu.Artifact) ArtifactView {
+func (s *Server) artifactView(ctx context.Context, a gochujang.Artifact) ArtifactView {
 	ct := a.File.ContentType
 	class, lang := artifactClass(a, ct)
 	v := ArtifactView{

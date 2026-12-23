@@ -11,13 +11,13 @@ import (
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/config"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 func laboratorySID(v string) *string { return &v }
 
-func workshopSessions() map[string]gochu.Session {
-	return map[string]gochu.Session{
+func workshopSessions() map[string]gochujang.Session {
+	return map[string]gochujang.Session{
 		"S-real":  {ID: "S-real", Provenance: "real"},
 		"S-mock":  {ID: "S-mock", Provenance: "mock"},
 		"S-cal":   {ID: "S-cal", Provenance: "calibration"},
@@ -28,7 +28,7 @@ func workshopSessions() map[string]gochu.Session {
 
 func TestWorkshopResearchScopeFiltersArchivalRecords(t *testing.T) {
 	sessions := workshopSessions()
-	experiments := []gochu.Experiment{
+	experiments := []gochujang.Experiment{
 		{ID: "EXP-real", SessionID: laboratorySID("S-real")},
 		{ID: "EXP-mock", SessionID: laboratorySID("S-mock")},
 		{ID: "EXP-cal", SessionID: laboratorySID("S-cal")},
@@ -41,7 +41,7 @@ func TestWorkshopResearchScopeFiltersArchivalRecords(t *testing.T) {
 	assertWorkshopIDs(t, "experiments", experimentIDs(gotExperiments),
 		"EXP-real", "EXP-unknown", "EXP-empty", "EXP-nil", "EXP-missing")
 
-	artifacts := []gochu.Artifact{
+	artifacts := []gochujang.Artifact{
 		{ID: "ART-real", SessionID: laboratorySID("S-real")},
 		{ID: "ART-mock", SessionID: laboratorySID("S-mock")},
 		{ID: "ART-cal", SessionID: laboratorySID("S-cal")},
@@ -52,7 +52,7 @@ func TestWorkshopResearchScopeFiltersArchivalRecords(t *testing.T) {
 		t.Fatalf("artifacts=%v", artifactIDs(gotArtifacts))
 	}
 
-	predictions := []gochu.Prediction{
+	predictions := []gochujang.Prediction{
 		{ID: "P-real", SessionID: laboratorySID("S-real")},
 		{ID: "P-mock", SessionID: laboratorySID("S-mock")},
 		{ID: "P-cal", SessionID: laboratorySID("S-cal")},
@@ -63,7 +63,7 @@ func TestWorkshopResearchScopeFiltersArchivalRecords(t *testing.T) {
 		t.Fatalf("predictions=%v", predictionIDs(gotPredictions))
 	}
 
-	steps := []gochu.Step{
+	steps := []gochujang.Step{
 		{ID: 1, SessionID: "S-real"},
 		{ID: 2, SessionID: "S-mock"},
 		{ID: 3, SessionID: "S-cal"},
@@ -77,12 +77,12 @@ func TestWorkshopResearchScopeFiltersArchivalRecords(t *testing.T) {
 
 func TestWorkshopResearchScopeFiltersRunsByExperimentAndSession(t *testing.T) {
 	sessions := workshopSessions()
-	experiments := []gochu.Experiment{
+	experiments := []gochujang.Experiment{
 		{ID: "EXP-real", SessionID: laboratorySID("S-real")},
 		{ID: "EXP-mock", SessionID: laboratorySID("S-mock")},
 		{ID: "EXP-cal", SessionID: laboratorySID("S-cal")},
 	}
-	runs := []gochu.ExperimentRun{
+	runs := []gochujang.ExperimentRun{
 		{ID: "RUN-real", ExperimentID: "EXP-real"},
 		{ID: "RUN-mock-exp", ExperimentID: "EXP-mock"},
 		{ID: "RUN-cal-exp", ExperimentID: "EXP-cal"},
@@ -99,7 +99,7 @@ func TestWorkshopResearchScopeFiltersRunsByExperimentAndSession(t *testing.T) {
 
 func TestLaboratoryTemplateEmptyStatePointsToArchive(t *testing.T) {
 	u, _ := url.Parse("http://127.0.0.1:1/v1")
-	client, err := gochu.New(gochu.Options{BaseURL: u, Timeout: time.Second})
+	client, err := gochujang.New(gochujang.Options{BaseURL: u, Timeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestLaboratoryTemplateEmptyStatePointsToArchive(t *testing.T) {
 
 func TestLaboratoryTemplateResearchRecordStillRenders(t *testing.T) {
 	u, _ := url.Parse("http://127.0.0.1:1/v1")
-	client, err := gochu.New(gochu.Options{BaseURL: u, Timeout: time.Second})
+	client, err := gochujang.New(gochujang.Options{BaseURL: u, Timeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestLaboratoryTemplateResearchRecordStillRenders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("template parse: %v", err)
 	}
-	exp := gochu.Experiment{ID: "EXP-real", Title: "Real research experiment", Mode: "exploratory", Status: "completed", CreatedAt: "2026-12-03T20:00:00+00:00"}
+	exp := gochujang.Experiment{ID: "EXP-real", Title: "Real research experiment", Mode: "exploratory", Status: "completed", CreatedAt: "2026-12-03T20:00:00+00:00"}
 	page := LaboratoryPage{
 		Base:        newBase("/laboratory", "test", "desc", "test", "abc", "test"),
 		Experiments: []ExperimentView{newExperimentView(exp, nil)},
@@ -165,7 +165,7 @@ func TestLaboratoryTemplateResearchRecordStillRenders(t *testing.T) {
 	}
 }
 
-func experimentIDs(items []gochu.Experiment) []string {
+func experimentIDs(items []gochujang.Experiment) []string {
 	out := make([]string, len(items))
 	for i, v := range items {
 		out[i] = v.ID
@@ -173,7 +173,7 @@ func experimentIDs(items []gochu.Experiment) []string {
 	return out
 }
 
-func artifactIDs(items []gochu.Artifact) []string {
+func artifactIDs(items []gochujang.Artifact) []string {
 	out := make([]string, len(items))
 	for i, v := range items {
 		out[i] = v.ID
@@ -181,7 +181,7 @@ func artifactIDs(items []gochu.Artifact) []string {
 	return out
 }
 
-func predictionIDs(items []gochu.Prediction) []string {
+func predictionIDs(items []gochujang.Prediction) []string {
 	out := make([]string, len(items))
 	for i, v := range items {
 		out[i] = v.ID
@@ -189,7 +189,7 @@ func predictionIDs(items []gochu.Prediction) []string {
 	return out
 }
 
-func stepIDs(items []gochu.Step) []int64 {
+func stepIDs(items []gochujang.Step) []int64 {
 	out := make([]int64, len(items))
 	for i, v := range items {
 		out[i] = v.ID
@@ -197,7 +197,7 @@ func stepIDs(items []gochu.Step) []int64 {
 	return out
 }
 
-func runIDs(items []gochu.ExperimentRun) []string {
+func runIDs(items []gochujang.ExperimentRun) []string {
 	out := make([]string, len(items))
 	for i, v := range items {
 		out[i] = v.ID

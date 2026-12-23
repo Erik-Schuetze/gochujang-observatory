@@ -34,7 +34,7 @@ var requiredTables = []string{
 	"theories",
 }
 
-// schemaV2Tables are the tables introduced by Gochu schema v2. They are only
+// schemaV2Tables are the tables introduced by Gochujang schema v2. They are only
 // required when the manifest declares schema_version >= 2.
 var schemaV2Tables = []string{
 	"observation_sources",

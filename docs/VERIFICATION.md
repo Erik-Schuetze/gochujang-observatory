@@ -1,6 +1,6 @@
 # Verification record
 
-Date: 2026-12-03. Gochu API 0.1.0, schema 1, real research data.
+Date: 2026-12-03. Gochujang API 0.1.0, schema 1, real research data.
 
 ## Build and tests
 
@@ -14,11 +14,11 @@ CI (`Erik-Schuetze/gochujang-observatory`):
 
 - PR #1 tests passed (`47164807261`); merged to main as `b92027c`.
 - Main push `47165311368`: test, frontend image and ingest image all passed.
-- Tag `v0.2.0-ingest.1` (`a1d72ad`, branch `gochu-ingest-fix`) rebuilt both
+- Tag `v0.2.0-ingest.1` (`a1d72ad`, branch `gochujang-ingest-fix`) rebuilt both
   images after the stale-ordering fix (`47166051680`, pass).
 
 The frontend boundary check keeps `database/sql`, `os/exec`, SSH and
-`go-sqlite3` out of `cmd/observatory` and the web/config/gochu packages. The
+`go-sqlite3` out of `cmd/observatory` and the web/config/gochujang packages. The
 receiver intentionally uses `modernc.org/sqlite` (pure Go).
 
 ## Ingestion unit tests (`internal/ingest`)
@@ -43,18 +43,18 @@ Covered:
 
 ## Real-data end-to-end (local, no mocks)
 
-Ran the real publisher (`bin/gochu-publish`) against the real canonical database
-with the real replica API (`bin/gochu-api --mode replica`) and the actual
+Ran the real publisher (`bin/gochujang-publish`) against the real canonical database
+with the real replica API (`bin/gochujang-api --mode replica`) and the actual
 observatory binary.
 
 Real snapshot: 3 sessions, 77 steps, 39 observations, 1 question, 3 episodes,
 2 notes, 4 retrieval-log rows, 0 artifacts; source `src-a3681e…`, schema 1.
 
-1. `gochu-publish` → local `gochu-ingest`:
+1. `gochujang-publish` → local `gochujang-ingest`:
    - begin, snapshot, status, commit all `200`;
    - generation `g-0000000001-132209a3d6d0e007` activated, sequence 1.
 2. Replica API on the receiver's `/data`:
-   - `/v1/health` `mode=replica`, `gochu.state=unknown`,
+   - `/v1/health` `mode=replica`, `gochujang.state=unknown`,
      `last_reported_state=token_budget`, `sync.available=true`, `stale=false`;
    - `/v1/sync` and `/v1/current` serve the real counts;
    - `current.session.current == false`.
@@ -82,34 +82,34 @@ Real snapshot: 3 sessions, 77 steps, 39 observations, 1 question, 3 episodes,
 ## Container and CI
 
 - Frontend: `ghcr.io/erik-schuetze/gochujang-observatory:0.2.0-ingest.1@sha256:408a735cb475b97d7cfa5b3661a618b4d96cb7bc419d235c96a221a664486450`
-- Receiver: `ghcr.io/erik-schuetze/gochu-ingest:0.2.0-ingest.1@sha256:2dfa3e7d18fc7c48ec29f48170aae882ec0a51ae002809ed0ed1d7d86b366a0b`
+- Receiver: `ghcr.io/erik-schuetze/gochujang-ingest:0.2.0-ingest.1@sha256:2dfa3e7d18fc7c48ec29f48170aae882ec0a51ae002809ed0ed1d7d86b366a0b`
 - Both built for `linux/amd64` by `docker/build-push-action` from the tag
   commit. The receiver image is distroless/static and nonroot.
 
 ## Cluster deployment (2026-12-03)
 
 - `../homecluster` PR #32 merged as `5eb37f3`; follow-up PR #33 (Caddy upstream
-  port `80`) merged. Argo Application `gochu-observatory` is `Synced/Healthy`.
+  port `80`) merged. Argo Application `gochujang-observatory` is `Synced/Healthy`.
 - Running images (verified via `imageID`):
   - observatory `ghcr.io/erik-schuetze/gochujang-observatory:0.2.0-ingest.1@sha256:408a735c…`
-  - ingest `ghcr.io/erik-schuetze/gochu-ingest:0.2.0-ingest.1@sha256:2dfa3e7d…`
-  - API `ghcr.io/erik-schuetze/gochu-api:sha-6aec80d1e3db@sha256:5aa2bbbf10c78940acf29dcdede14292f9c1f8f9b3a4357379680c3e452df725`
-- `gochu-research` is a Longhorn RWX PVC (Bound) with the share-manager pod
-  running; `gochu-ingest`, `gochu-api` and `gochu-observatory` are all 1/1.
-- Secrets: `gochu-ingest-secrets`, `gochu-api-read-secrets`, and a copy of
-  `ghcr-secret`. Publisher credentials: `~/.config/gochu/publish.env` (0600).
+  - ingest `ghcr.io/erik-schuetze/gochujang-ingest:0.2.0-ingest.1@sha256:2dfa3e7d…`
+  - API `ghcr.io/erik-schuetze/gochujang-api:sha-6aec80d1e3db@sha256:5aa2bbbf10c78940acf29dcdede14292f9c1f8f9b3a4357379680c3e452df725`
+- `gochujang-research` is a Longhorn RWX PVC (Bound) with the share-manager pod
+  running; `gochujang-ingest`, `gochujang-api` and `gochujang-observatory` are all 1/1.
+- Secrets: `gochujang-ingest-secrets`, `gochujang-api-read-secrets`, and a copy of
+  `ghcr-secret`. Publisher credentials: `~/.config/gochujang/publish.env` (0600).
 - Caddy was rolling-restarted twice, one replica at a time (ConfigMap is
-  `subPath`); both replicas load `gochu.…:80` and `gochu-ingest.…:8092`, and
+  `subPath`); both replicas load `gochujang.…:80` and `gochujang-ingest.…:8092`, and
   `caddy validate` passes. Existing sites remain 200 (`werwoelfe` 302 as
   designed).
-- DDNS created both `gochu` and `gochu-ingest` A records. Both hosts present a
+- DDNS created both `gochujang` and `gochujang-ingest` A records. Both hosts present a
   production Let's Encrypt certificate (issuer `YE2`); an explicit-SNI request
-  to `192.0.2.90:443` for `gochu-ingest` returns 200 with TLS verification.
+  to `192.0.2.90:443` for `gochujang-ingest` returns 200 with TLS verification.
 - Real publication through the public endpoint: active generation
   `g-0000000011-d0bfd3db609ec485`, sequence 11; `g10`–`g7` are superseded and
   retained (active + 4). `current.json` contains `generation_id`,
   `received_at`, `activated_at` and the generation/snapshot/status paths.
-- Site: `https://gochu.erik-schuetze.dev/` 200 and `Replicated`, last successful
+- Site: `https://gochujang.erik-schuetze.dev/` 200 and `Replicated`, last successful
   sync shown, last known Gochu state “token budget reached”, `active:false`.
 - Rejection matrix against the live endpoint: duplicate active g11 → 200
   `duplicate:true`; retained stale g7 → 409 `stale_generation` with
@@ -127,7 +127,7 @@ Because the server uses HTTP/1.1 keep-alive, that instance spans several
 requests, so a reused connection kept serving the previously pinned generation
 until it closed (up to ~30s).
 
-`ghcr.io/erik-schuetze/gochu-api:sha-6aec80d1e3db@sha256:5aa2bbbf…` resets the
+`ghcr.io/erik-schuetze/gochujang-api:sha-6aec80d1e3db@sha256:5aa2bbbf…` resets the
 replica pin at the start of every request (one pin for all lookups within that
 request). Verified end-to-end with a single persistent HTTP connection:
 

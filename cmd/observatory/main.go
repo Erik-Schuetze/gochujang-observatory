@@ -14,7 +14,7 @@ import (
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/config"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/web"
 )
 
@@ -41,7 +41,7 @@ func run() error {
 	log := newLogger(cfg.LogLevel)
 	slog.SetDefault(log)
 
-	client, err := gochu.New(gochu.Options{
+	client, err := gochujang.New(gochujang.Options{
 		BaseURL: cfg.BaseURL,
 		Token:   cfg.APIToken,
 		Timeout: cfg.Timeout,

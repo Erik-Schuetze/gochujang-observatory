@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
-func entriesFromSessions(items []gochu.Session) []Entry {
+func entriesFromSessions(items []gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		meta := "Mode " + defaultStr(deref(v.Mode), "unknown") + " · " + StatusLabel(v.Status)
@@ -37,7 +37,7 @@ func entriesFromSessions(items []gochu.Session) []Entry {
 	return out
 }
 
-func entriesFromEpisodes(items []gochu.Episode, sessions map[string]gochu.Session) []Entry {
+func entriesFromEpisodes(items []gochujang.Episode, sessions map[string]gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		prov := ""
@@ -65,7 +65,7 @@ func entriesFromEpisodes(items []gochu.Episode, sessions map[string]gochu.Sessio
 	return out
 }
 
-func entriesFromNotes(items []gochu.Note, sessions map[string]gochu.Session) []Entry {
+func entriesFromNotes(items []gochujang.Note, sessions map[string]gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		prov := ""
@@ -90,7 +90,7 @@ func entriesFromNotes(items []gochu.Note, sessions map[string]gochu.Session) []E
 	return out
 }
 
-func entriesFromQuestions(items []gochu.Question, sessions map[string]gochu.Session) []Entry {
+func entriesFromQuestions(items []gochujang.Question, sessions map[string]gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		prov := ""
@@ -124,7 +124,7 @@ func entriesFromQuestions(items []gochu.Question, sessions map[string]gochu.Sess
 	return out
 }
 
-func entriesFromExperiments(items []gochu.Experiment, sessions map[string]gochu.Session) []Entry {
+func entriesFromExperiments(items []gochujang.Experiment, sessions map[string]gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		prov := ""
@@ -152,7 +152,7 @@ func entriesFromExperiments(items []gochu.Experiment, sessions map[string]gochu.
 	return out
 }
 
-func entriesFromArtifacts(items []gochu.Artifact, sessions map[string]gochu.Session) []Entry {
+func entriesFromArtifacts(items []gochujang.Artifact, sessions map[string]gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		prov := ""
@@ -180,7 +180,7 @@ func entriesFromArtifacts(items []gochu.Artifact, sessions map[string]gochu.Sess
 	return out
 }
 
-func entriesFromTheories(items []gochu.Theory, sessions map[string]gochu.Session) []Entry {
+func entriesFromTheories(items []gochujang.Theory, sessions map[string]gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		prov := ""
@@ -205,7 +205,7 @@ func entriesFromTheories(items []gochu.Theory, sessions map[string]gochu.Session
 	return out
 }
 
-func entriesFromRevisions(items []gochu.Revision, sessions map[string]gochu.Session) []Entry {
+func entriesFromRevisions(items []gochujang.Revision, sessions map[string]gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		prov := ""
@@ -229,7 +229,7 @@ func entriesFromRevisions(items []gochu.Revision, sessions map[string]gochu.Sess
 	return out
 }
 
-func entriesFromSurprises(items []gochu.Surprise, sessions map[string]gochu.Session) []Entry {
+func entriesFromSurprises(items []gochujang.Surprise, sessions map[string]gochujang.Session) []Entry {
 	out := make([]Entry, 0, len(items))
 	for _, v := range items {
 		prov := ""
@@ -253,7 +253,7 @@ func entriesFromSurprises(items []gochu.Surprise, sessions map[string]gochu.Sess
 	return out
 }
 
-func observationBatches(items []gochu.Observation, sessions map[string]gochu.Session) []Entry {
+func observationBatches(items []gochujang.Observation, sessions map[string]gochujang.Session) []Entry {
 	type batch struct {
 		session, world, action string
 		count                  int

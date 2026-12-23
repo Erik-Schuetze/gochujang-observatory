@@ -1,4 +1,4 @@
-package gochu
+package gochujang
 
 import (
 	"context"

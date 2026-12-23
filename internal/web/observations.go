@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -22,7 +22,7 @@ type ObservationFilter struct {
 type ObservationsPage struct {
 	Base
 	Observations []ObservationView
-	Sessions     map[string]gochu.Session
+	Sessions     map[string]gochujang.Session
 	Filter       ObservationFilter
 	Total        int
 	Offset       int
@@ -40,7 +40,7 @@ type ObservationsPage struct {
 type ObservationPage struct {
 	Base
 	View     ObservationView
-	Session  *gochu.Session
+	Session  *gochujang.Session
 	Features []Pair
 	Params   []Pair
 }
@@ -50,13 +50,13 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	var (
-		all      []gochu.Observation
+		all      []gochujang.Observation
 		meta     cache.Meta
-		sessions map[string]gochu.Session
+		sessions map[string]gochujang.Session
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		v, m, err := s.loadObservations(gctx, gochu.ObservationQuery{ListOptions: gochu.ListOptions{Limit: 500, Order: "desc"}})
+		v, m, err := s.loadObservations(gctx, gochujang.ObservationQuery{ListOptions: gochujang.ListOptions{Limit: 500, Order: "desc"}})
 		if err == nil {
 			all, meta = v.Items, m
 		}
@@ -70,7 +70,7 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 
 	q := r.URL.Query()
 	filter := ObservationFilter{World: q.Get("world"), Trust: q.Get("trust"), Session: q.Get("session_id"), Action: q.Get("action")}
-	filtered := make([]gochu.Observation, 0, len(all))
+	filtered := make([]gochujang.Observation, 0, len(all))
 	for _, o := range all {
 		if filter.World != "" && o.World != filter.World {
 			continue
@@ -134,7 +134,7 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 		trustFacets[i] = f
 	}
 
-	base := s.base(r, "/observations", "Field notes — gochu.", "Recorded observations by world and trust, with parameters and provenance.")
+	base := s.base(r, "/observations", "Field notes — gochujang.", "Recorded observations by world and trust, with parameters and provenance.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "observations", ObservationsPage{
 		Base:         base,
@@ -157,7 +157,7 @@ func (s *Server) observations(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) observation(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -165,14 +165,14 @@ func (s *Server) observation(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	obs, meta, err := s.loadObservation(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
 		s.renderError(w, r, http.StatusBadGateway, "The observation could not be loaded.")
 		return
 	}
-	var session *gochu.Session
+	var session *gochujang.Session
 	if obs.SessionID != nil {
 		if v, _, err := s.loadSession(ctx, *obs.SessionID); err == nil {
 			session = &v
@@ -182,7 +182,7 @@ func (s *Server) observation(w http.ResponseWriter, r *http.Request) {
 	if session != nil && strings.EqualFold(session.Provenance, "mock") {
 		view.Mock = true
 	}
-	base := s.base(r, "/observations/"+id, "Field note — gochu.", view.Headline)
+	base := s.base(r, "/observations/"+id, "Field note — gochujang.", view.Headline)
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "observation", ObservationPage{
 		Base:     base,

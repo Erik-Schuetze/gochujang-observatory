@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -13,13 +13,13 @@ import (
 
 type ArchivePage struct {
 	Base
-	Memory            *gochu.Memory
-	Search            *gochu.MemorySearch
-	Skills            *gochu.Skills
-	Retrieval         []gochu.RetrievalEntry
-	Notes             []gochu.Note
-	Sessions          []gochu.Session
-	Observations      []gochu.Observation
+	Memory            *gochujang.Memory
+	Search            *gochujang.MemorySearch
+	Skills            *gochujang.Skills
+	Retrieval         []gochujang.RetrievalEntry
+	Notes             []gochujang.Note
+	Sessions          []gochujang.Session
+	Observations      []gochujang.Observation
 	Query             string
 	Kinds             string
 	Results           []SearchResult
@@ -31,17 +31,17 @@ type ArchivePage struct {
 
 	// Sources is the secondary /v1/sources panel. It is nil when the API does
 	// not serve the aggregate (older instances), not when it is empty.
-	Sources      *gochu.SourceBreakdown
+	Sources      *gochujang.SourceBreakdown
 	SourcesScope string
 
 	// Workshop records recorded in mock or calibration sessions. They stay out
 	// of the journal and workshop index but remain reachable here.
-	ArchivedExperiments []gochu.Experiment
-	ArchivedArtifacts   []gochu.Artifact
+	ArchivedExperiments []gochujang.Experiment
+	ArchivedArtifacts   []gochujang.Artifact
 }
 
 type SearchResult struct {
-	Item  gochu.MemorySearchItem
+	Item  gochujang.MemorySearchItem
 	Href  string
 	Kind  string
 	Title string
@@ -58,16 +58,16 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		memory       *gochu.Memory
-		skills       *gochu.Skills
-		retrieval    []gochu.RetrievalEntry
-		notes        []gochu.Note
-		sessions     []gochu.Session
-		observations []gochu.Observation
-		experiments  []gochu.Experiment
-		artifacts    []gochu.Artifact
-		search       *gochu.MemorySearch
-		sources      *gochu.SourceBreakdown
+		memory       *gochujang.Memory
+		skills       *gochujang.Skills
+		retrieval    []gochujang.RetrievalEntry
+		notes        []gochujang.Note
+		sessions     []gochujang.Session
+		observations []gochujang.Observation
+		experiments  []gochujang.Experiment
+		artifacts    []gochujang.Artifact
+		search       *gochujang.MemorySearch
+		sources      *gochujang.SourceBreakdown
 		meta         cache.Meta
 	)
 	includeMock := true
@@ -88,29 +88,29 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadRetrieval(gctx, gochu.RetrievalQuery{ListOptions: gochu.ListOptions{Limit: 50}})
+		v, _, err := s.loadRetrieval(gctx, gochujang.RetrievalQuery{ListOptions: gochujang.ListOptions{Limit: 50}})
 		if err == nil {
 			retrieval = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadNotes(gctx, gochu.NoteQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
+		v, _, err := s.loadNotes(gctx, gochujang.NoteQuery{ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			notes = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadSessions(gctx, gochu.SessionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+		v, _, err := s.loadSessions(gctx, gochujang.SessionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		if err == nil {
 			sessions = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{
-			ListOptions:      gochu.ListOptions{Limit: 500, Order: "desc"},
+		v, _, err := s.loadObservations(gctx, gochujang.ObservationQuery{
+			ListOptions:      gochujang.ListOptions{Limit: 500, Order: "desc"},
 			IncludeMock:      &includeMock,
 			IncludeSynthetic: &includeSynthetic,
 		})
@@ -120,13 +120,13 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadExperiments(gctx, gochu.ExperimentQuery{ListOptions: gochu.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
+		if v, _, err := s.loadExperiments(gctx, gochujang.ExperimentQuery{ListOptions: gochujang.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
 			experiments = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadArtifacts(gctx, gochu.ArtifactQuery{ListOptions: gochu.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
+		if v, _, err := s.loadArtifacts(gctx, gochujang.ArtifactQuery{ListOptions: gochujang.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
 			artifacts = v.Items
 		}
 		return nil
@@ -134,10 +134,10 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 	g.Go(func() error {
 		// The archive panel deliberately includes mock and calibration rows so
 		// the provenance ledger describes the whole record.
-		v, _, err := s.loadSources(gctx, gochu.SourceQuery{IncludeMock: true, IncludeSynthetic: true, Limit: 10})
+		v, _, err := s.loadSources(gctx, gochujang.SourceQuery{IncludeMock: true, IncludeSynthetic: true, Limit: 10})
 		if err == nil {
 			sources = &v
-		} else if !gochu.IsNotFound(err) {
+		} else if !gochujang.IsNotFound(err) {
 			return nil
 		}
 		return nil
@@ -175,14 +175,14 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	sessionIndex := make(map[string]gochu.Session, len(sessions))
+	sessionIndex := make(map[string]gochujang.Session, len(sessions))
 	for _, session := range sessions {
 		sessionIndex[session.ID] = session
 	}
 	archivedExperiments := filterArchivalExperiments(experiments, sessionIndex)
 	archivedArtifacts := filterArchivalArtifacts(artifacts, sessionIndex)
 
-	base := s.base(r, "/archive", "Archive — gochu.", "Search the complete record and browse raw sessions, observations, calibration measurements and retrieval history.")
+	base := s.base(r, "/archive", "Archive — gochujang.", "Search the complete record and browse raw sessions, observations, calibration measurements and retrieval history.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "archive", ArchivePage{
 		Base:                base,
@@ -207,7 +207,7 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func memoryHref(item gochu.MemorySearchItem) string {
+func memoryHref(item gochujang.MemorySearchItem) string {
 	kind := item.MemoryKind
 	if kind == "" {
 		kind = item.Kind

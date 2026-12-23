@@ -1,4 +1,4 @@
-// Command gochu-ingest is the cluster-side receiver for Gochu research
+// Command gochujang-ingest is the cluster-side receiver for Gochujang research
 // generations. It authenticates uploads, validates a complete generation and
 // atomically promotes it to the active generation on a durable volume. The
 // replica API reads the resulting current.json read-only.
@@ -26,7 +26,7 @@ var (
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "gochu-ingest:", err)
+		fmt.Fprintln(os.Stderr, "gochujang-ingest:", err)
 		os.Exit(1)
 	}
 }
@@ -80,7 +80,7 @@ func run() error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("gochu-ingest listening", "addr", cfg.Addr, "root", cfg.Root,
+		log.Info("gochujang-ingest listening", "addr", cfg.Addr, "root", cfg.Root,
 			"version", version, "commit", commit)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err

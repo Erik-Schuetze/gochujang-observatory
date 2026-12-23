@@ -12,9 +12,9 @@ ARG VERSION=dev
 ARG COMMIT=unknown
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -trimpath \
   -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" \
-  -o /out/gochu-ingest ./cmd/gochu-ingest
+  -o /out/gochujang-ingest ./cmd/gochujang-ingest
 
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /out/gochu-ingest /gochu-ingest
+COPY --from=build /out/gochujang-ingest /gochujang-ingest
 USER nonroot:nonroot
-ENTRYPOINT ["/gochu-ingest"]
+ENTRYPOINT ["/gochujang-ingest"]

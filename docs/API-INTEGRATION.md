@@ -2,11 +2,11 @@
 
 The observatory has two integration boundaries, both inside the cluster:
 
-1. **Consumption** — it calls Gochu's portable read-only API at
-   `http://gochu-api.gochu-observatory.svc.cluster.local:8091/v1` with a bearer
+1. **Consumption** — it calls Gochujang's portable read-only API at
+   `http://gochujang-api.gochujang-observatory.svc.cluster.local:8091/v1` with a bearer
    token. It never reaches the workstation, opens SQLite, uses SSH, or starts
    the agent.
-2. **Reception** — `gochu-ingest` (this repository) accepts snapshots from the
+2. **Reception** — `gochujang-ingest` (this repository) accepts snapshots from the
    workstation publisher over HTTPS and writes immutable generations to the
    shared research volume. That wire contract is `../gochujang/docs/SYNC.md`.
 
@@ -15,7 +15,7 @@ service.
 
 ## Replica mode and the `sync` metadata
 
-The in-cluster API runs with `GOCHU_API_MODE=replica`, reads `/data/current.json`
+The in-cluster API runs with `GOCHUJANG_API_MODE=replica`, reads `/data/current.json`
 once per request, pins that generation, and opens its SQLite snapshot with
 `mode=ro&immutable=1`. It has no inference backend, model or research daemon.
 
@@ -55,7 +55,7 @@ tolerates the endpoint being absent in live mode (`404`/`405`).
 | No `sync` object (live API) | Existing live/cached rendering is unchanged |
 
 In replica mode `BuildOps` never returns `active: true`. The harness state is
-shown as **last known Gochu state** from `gochu.last_reported_state` /
+shown as **last known Gochu state** from `gochujang.last_reported_state` /
 `last_reported_at` (falling back to the status export or pinned session). A
 replicated session with status `running` is rendered as “last reported
 running”, not as current activity. `/api/live` exposes the same decision as
@@ -65,7 +65,7 @@ always returns `active: false` when it is a replica.
 ## Authentication and transport
 
 - `Authorization: Bearer <token>` on every API call; the token is server-side
-  only, from the `gochu-api-read-secrets` Secret (`GOCHU_API_TOKEN`).
+  only, from the `gochujang-api-read-secrets` Secret (`GOCHUJANG_API_TOKEN`).
 - Any non-loopback URL requires a token; the observatory exits at startup if one
   is missing. Tokens must be at least 16 characters.
 - The client disables redirects, ignores proxy environment variables, and uses a
@@ -129,7 +129,7 @@ observations carry a calibration notice.
 
 ## Cache and offline state machine
 
-Snapshots are normalized JSON, written atomically (0600) to `/var/cache/gochu`,
+Snapshots are normalized JSON, written atomically (0600) to `/var/cache/gochujang`,
 never raw upstream payloads, credentials or error bodies. Cache keys are hashed
 and include the endpoint and canonical query. A 64 MiB / 500-file LRU bound
 applies.
@@ -194,7 +194,7 @@ the page never falls back to a path or a newer file.
 
 ## Ingestion contract (receiver side)
 
-`gochu-ingest` implements `../gochujang/docs/SYNC.md` exactly:
+`gochujang-ingest` implements `../gochujang/docs/SYNC.md` exactly:
 
 - canonical manifest hash and `g-<sequence>-<hash16>` identity;
 - `source_id`, sequence ordering, stale/source-mismatch/sequence-conflict rules;

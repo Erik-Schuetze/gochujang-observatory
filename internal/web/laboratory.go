@@ -5,16 +5,16 @@ import (
 	"net/http"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"golang.org/x/sync/errgroup"
 )
 
 // ------------------------------------------------------------------- laboratory
 
 type AdHocRun struct {
-	Step    gochu.Step
-	Session *gochu.Session
-	Detail  gochu.StepDetail
+	Step    gochujang.Step
+	Session *gochujang.Session
+	Detail  gochujang.StepDetail
 }
 
 type LaboratoryPage struct {
@@ -22,7 +22,7 @@ type LaboratoryPage struct {
 	Featured    *ExperimentView
 	Experiments []ExperimentView
 	Runs        []RunView
-	Artifacts   []gochu.Artifact
+	Artifacts   []gochujang.Artifact
 	Predictions []PredictionView
 	AdHoc       []AdHocRun
 	// Empty reports that no research-scope workshop records remain after
@@ -35,12 +35,12 @@ type LaboratoryPage struct {
 
 type ExperimentPage struct {
 	Base
-	Experiment    gochu.Experiment
+	Experiment    gochujang.Experiment
 	Conclusion    string
 	Preregistered bool
 	Result        ExperimentResultView
 	Runs          []RunView
-	Artifacts     []gochu.Artifact
+	Artifacts     []gochujang.Artifact
 }
 
 type ArtifactPage struct {
@@ -53,11 +53,11 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	var (
-		experiments []gochu.Experiment
-		runs        []gochu.ExperimentRun
-		artifacts   []gochu.Artifact
-		predictions []gochu.Prediction
-		adHocSteps  []gochu.Step
+		experiments []gochujang.Experiment
+		runs        []gochujang.ExperimentRun
+		artifacts   []gochujang.Artifact
+		predictions []gochujang.Prediction
+		adHocSteps  []gochujang.Step
 		meta        cache.Meta
 	)
 	// Fetch the whole workshop ledger, including mock rows, then apply the
@@ -67,35 +67,35 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 	includeMock := true
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		v, m, err := s.loadExperiments(gctx, gochu.ExperimentQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
+		v, m, err := s.loadExperiments(gctx, gochujang.ExperimentQuery{ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			experiments, meta = v.Items, pick(meta, m)
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadRuns(gctx, gochu.RunQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
+		v, _, err := s.loadRuns(gctx, gochujang.RunQuery{ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			runs = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadArtifacts(gctx, gochu.ArtifactQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
+		v, _, err := s.loadArtifacts(gctx, gochujang.ArtifactQuery{ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			artifacts = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadPredictions(gctx, gochu.PredictionQuery{ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
+		v, _, err := s.loadPredictions(gctx, gochujang.PredictionQuery{ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock})
 		if err == nil {
 			predictions = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadActivity(gctx, gochu.ActivityQuery{Kind: "python_run", ListOptions: gochu.ListOptions{Limit: 50}, IncludeMock: &includeMock})
+		v, _, err := s.loadActivity(gctx, gochujang.ActivityQuery{Kind: "python_run", ListOptions: gochujang.ListOptions{Limit: 50}, IncludeMock: &includeMock})
 		if err == nil {
 			adHocSteps = v.Items
 		}
@@ -127,15 +127,15 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		var sess *gochu.Session
+		var sess *gochujang.Session
 		if v, ok := sessions[st.SessionID]; ok {
 			sess = &v
 		}
-		adhoc = append(adhoc, AdHocRun{Step: detail, Session: sess, Detail: gochu.ParseStepDetail(detail)})
+		adhoc = append(adhoc, AdHocRun{Step: detail, Session: sess, Detail: gochujang.ParseStepDetail(detail)})
 	}
 
 	titles := make(map[string]string, len(experiments))
-	runsByExperiment := make(map[string][]gochu.ExperimentRun, len(experiments))
+	runsByExperiment := make(map[string][]gochujang.ExperimentRun, len(experiments))
 	for _, e := range experiments {
 		titles[e.ID] = e.Title
 	}
@@ -157,7 +157,7 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 		featured = &view
 	}
 
-	base := s.base(r, "/laboratory", "Workshop — gochu.", "Frozen experiments, pre-registered predictions and the artifacts research sessions produce.")
+	base := s.base(r, "/laboratory", "Workshop — gochujang.", "Frozen experiments, pre-registered predictions and the artifacts research sessions produce.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "laboratory", LaboratoryPage{
 		Base:        base,
@@ -175,7 +175,7 @@ func (s *Server) laboratory(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -183,7 +183,7 @@ func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	exp, meta, err := s.loadExperiment(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
@@ -191,10 +191,10 @@ func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	includeMock := true
-	runs, _, _ := s.loadRuns(ctx, gochu.RunQuery{ExperimentID: id, ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock})
-	var artifacts []gochu.Artifact
+	runs, _, _ := s.loadRuns(ctx, gochujang.RunQuery{ExperimentID: id, ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock})
+	var artifacts []gochujang.Artifact
 	if exp.SessionID != nil {
-		if v, _, err := s.loadArtifacts(ctx, gochu.ArtifactQuery{SessionID: *exp.SessionID, ListOptions: gochu.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
+		if v, _, err := s.loadArtifacts(ctx, gochujang.ArtifactQuery{SessionID: *exp.SessionID, ListOptions: gochujang.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
 			for _, a := range v.Items {
 				var m struct {
 					ExperimentID string `json:"experiment_id"`
@@ -207,7 +207,7 @@ func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	view := newExperimentView(exp, runs.Items)
-	base := s.base(r, "/laboratory/experiments/"+id, exp.Title+" — gochu.", truncatePlain(exp.Title, 155))
+	base := s.base(r, "/laboratory/experiments/"+id, exp.Title+" — gochujang.", truncatePlain(exp.Title, 155))
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "experiment", ExperimentPage{
 		Base:          base,
@@ -222,7 +222,7 @@ func (s *Server) experiment(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -230,7 +230,7 @@ func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	a, meta, err := s.loadArtifact(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
@@ -238,7 +238,7 @@ func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := s.artifactView(ctx, a)
-	base := s.base(r, "/laboratory/artifacts/"+id, a.Name+" — gochu.", view.Summary+" registered in Gochu's workshop.")
+	base := s.base(r, "/laboratory/artifacts/"+id, a.Name+" — gochujang.", view.Summary+" registered in Gochu's workshop.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "artifact", ArtifactPage{Base: base, View: view})
 }
@@ -249,7 +249,7 @@ func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 // with no session, or a session absent from the loaded ledger, carries no
 // mock/calibration evidence and stays in scope, matching the API's
 // research-session predicate.
-func workshopSessionInScope(sessionID *string, sessions map[string]gochu.Session) bool {
+func workshopSessionInScope(sessionID *string, sessions map[string]gochujang.Session) bool {
 	if sessionID == nil {
 		return true
 	}
@@ -260,8 +260,8 @@ func workshopSessionInScope(sessionID *string, sessions map[string]gochu.Session
 	return !archivalSession(session.Provenance)
 }
 
-func filterWorkshopExperiments(items []gochu.Experiment, sessions map[string]gochu.Session) []gochu.Experiment {
-	out := make([]gochu.Experiment, 0, len(items))
+func filterWorkshopExperiments(items []gochujang.Experiment, sessions map[string]gochujang.Session) []gochujang.Experiment {
+	out := make([]gochujang.Experiment, 0, len(items))
 	for _, e := range items {
 		if workshopSessionInScope(e.SessionID, sessions) {
 			out = append(out, e)
@@ -270,8 +270,8 @@ func filterWorkshopExperiments(items []gochu.Experiment, sessions map[string]goc
 	return out
 }
 
-func filterWorkshopArtifacts(items []gochu.Artifact, sessions map[string]gochu.Session) []gochu.Artifact {
-	out := make([]gochu.Artifact, 0, len(items))
+func filterWorkshopArtifacts(items []gochujang.Artifact, sessions map[string]gochujang.Session) []gochujang.Artifact {
+	out := make([]gochujang.Artifact, 0, len(items))
 	for _, a := range items {
 		if workshopSessionInScope(a.SessionID, sessions) {
 			out = append(out, a)
@@ -280,8 +280,8 @@ func filterWorkshopArtifacts(items []gochu.Artifact, sessions map[string]gochu.S
 	return out
 }
 
-func filterWorkshopSteps(items []gochu.Step, sessions map[string]gochu.Session) []gochu.Step {
-	out := make([]gochu.Step, 0, len(items))
+func filterWorkshopSteps(items []gochujang.Step, sessions map[string]gochujang.Session) []gochujang.Step {
+	out := make([]gochujang.Step, 0, len(items))
 	for _, st := range items {
 		sessionID := st.SessionID
 		if workshopSessionInScope(&sessionID, sessions) {
@@ -291,8 +291,8 @@ func filterWorkshopSteps(items []gochu.Step, sessions map[string]gochu.Session) 
 	return out
 }
 
-func filterWorkshopPredictions(items []gochu.Prediction, sessions map[string]gochu.Session) []gochu.Prediction {
-	out := make([]gochu.Prediction, 0, len(items))
+func filterWorkshopPredictions(items []gochujang.Prediction, sessions map[string]gochujang.Session) []gochujang.Prediction {
+	out := make([]gochujang.Prediction, 0, len(items))
 	for _, p := range items {
 		if workshopSessionInScope(p.SessionID, sessions) {
 			out = append(out, p)
@@ -304,14 +304,14 @@ func filterWorkshopPredictions(items []gochu.Prediction, sessions map[string]goc
 // filterWorkshopRuns drops runs whose own session or whose experiment belongs
 // to a mock or calibration/synthetic session. Older run rows have no session
 // id, so the experiment's session is the authoritative provenance.
-func filterWorkshopRuns(items []gochu.ExperimentRun, experiments []gochu.Experiment, sessions map[string]gochu.Session) []gochu.ExperimentRun {
+func filterWorkshopRuns(items []gochujang.ExperimentRun, experiments []gochujang.Experiment, sessions map[string]gochujang.Session) []gochujang.ExperimentRun {
 	archived := make(map[string]bool, len(experiments))
 	for _, e := range experiments {
 		if !workshopSessionInScope(e.SessionID, sessions) {
 			archived[e.ID] = true
 		}
 	}
-	out := make([]gochu.ExperimentRun, 0, len(items))
+	out := make([]gochujang.ExperimentRun, 0, len(items))
 	for _, run := range items {
 		if archived[run.ExperimentID] || !workshopSessionInScope(run.SessionID, sessions) {
 			continue

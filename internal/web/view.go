@@ -12,12 +12,12 @@ import (
 	"time"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/markdown"
 )
 
 const (
-	siteName = "gochu."
+	siteName = "gochujang."
 	tagline  = "An observatory for an artificial naturalist."
 )
 
@@ -82,7 +82,7 @@ type FreshnessView struct {
 	IsCached  bool
 	IsLive    bool
 	IsReplica bool
-	Sync      *gochu.Sync
+	Sync      *gochujang.Sync
 	LastSync  string
 	SyncAge   string
 }
@@ -95,7 +95,7 @@ func Freshness(meta cache.Meta) FreshnessView {
 	switch meta.Source {
 	case "live":
 		f.Label = "Data synced"
-		f.Detail = "Gochu's API answered just now."
+		f.Detail = "Gochujang's API answered just now."
 		f.IsLive = true
 	case "fresh":
 		f.Label = "Data synced"
@@ -103,7 +103,7 @@ func Freshness(meta cache.Meta) FreshnessView {
 	case "cached":
 		f.Label = "Cached view"
 		f.IsCached = true
-		f.Detail = "Gochu's API is unreachable. Last successful data: " + f.Checked + "."
+		f.Detail = "Gochujang's API is unreachable. Last successful data: " + f.Checked + "."
 		if meta.Err != nil {
 			f.Detail = upstreamErrorLabel(meta.Err) + " · last successful data: " + f.Checked + "."
 		}
@@ -120,7 +120,7 @@ func Freshness(meta cache.Meta) FreshnessView {
 // FreshnessWith layers replica metadata onto the normal fetch freshness. In
 // replica mode the data is never presented as live Gochu activity: it is a
 // replicated snapshot with a last-successful-sync time and a staleness flag.
-func FreshnessWith(meta cache.Meta, sync *gochu.Sync) FreshnessView {
+func FreshnessWith(meta cache.Meta, sync *gochujang.Sync) FreshnessView {
 	f := Freshness(meta)
 	if sync == nil || !strings.EqualFold(sync.Mode, "replica") {
 		return f
@@ -154,7 +154,7 @@ func FreshnessWith(meta cache.Meta, sync *gochu.Sync) FreshnessView {
 	return f
 }
 
-func syncAgeLabel(s *gochu.Sync) string {
+func syncAgeLabel(s *gochujang.Sync) string {
 	if s == nil {
 		return ""
 	}
@@ -165,25 +165,25 @@ func syncAgeLabel(s *gochu.Sync) string {
 }
 
 func upstreamErrorLabel(err error) string {
-	var auth *gochu.APIError
+	var auth *gochujang.APIError
 	switch {
 	case err == nil:
 		return ""
-	case gochu.IsAuthError(err):
-		return "Gochu's API rejected the observatory's credentials"
-	case gochu.IsUnavailable(err):
-		return "Gochu's API is reachable, but its database is unavailable"
+	case gochujang.IsAuthError(err):
+		return "Gochujang's API rejected the observatory's credentials"
+	case gochujang.IsUnavailable(err):
+		return "Gochujang's API is reachable, but its database is unavailable"
 	case asAPI(err, &auth) && auth.Status >= 500:
-		return "Gochu's API returned an error"
+		return "Gochujang's API returned an error"
 	case strings.Contains(err.Error(), "unreachable"):
-		return "Gochu's API is unreachable"
+		return "Gochujang's API is unreachable"
 	default:
-		return "Gochu's API could not be read"
+		return "Gochujang's API could not be read"
 	}
 }
 
-func asAPI(err error, target **gochu.APIError) bool {
-	if e, ok := err.(*gochu.APIError); ok {
+func asAPI(err error, target **gochujang.APIError) bool {
+	if e, ok := err.(*gochujang.APIError); ok {
 		*target = e
 		return true
 	}
@@ -198,7 +198,7 @@ type OpsView struct {
 	Active bool
 }
 
-func BuildOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView) OpsView {
+func BuildOps(health *gochujang.Health, current *gochujang.Current, fresh FreshnessView) OpsView {
 	// Replica mode is a data-delivery boundary: the platform is never reported
 	// as currently running, only as a replicated snapshot plus last-known state.
 	if sync := replicaSync(health, current, fresh); sync != nil {
@@ -212,11 +212,11 @@ func BuildOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView)
 		return OpsView{Code: "unreachable", Label: "Connection lost", Detail: detail}
 	}
 
-	var session *gochu.Session
-	var flags *gochu.HealthGochu
+	var session *gochujang.Session
+	var flags *gochujang.HealthGochujang
 	if health != nil {
-		flags = &health.Gochu
-		session = health.Gochu.Session
+		flags = &health.Gochujang
+		session = health.Gochujang.Session
 	}
 	if session == nil && current != nil {
 		session = current.Session
@@ -260,8 +260,8 @@ func BuildOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView)
 			label = "Gochu is restoring context"
 		}
 		detail := "Session " + shortID(session.ID) + " is " + StatusLabel(session.Status) + "."
-		if health != nil && health.Gochu.LastStep != nil {
-			detail = "Last action: " + health.Gochu.LastStep.Kind + " (" + health.Gochu.LastStep.Status + ")."
+		if health != nil && health.Gochujang.LastStep != nil {
+			detail = "Last action: " + health.Gochujang.LastStep.Kind + " (" + health.Gochujang.LastStep.Status + ")."
 		}
 		return OpsView{Code: "active", Label: label, Detail: detail, Since: session.StartedAt, Active: true}
 	}
@@ -269,7 +269,7 @@ func BuildOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView)
 	return OpsView{Code: "idle", Label: "Idle", Detail: detail, Since: deref(session.EndedAt)}
 }
 
-func replicaSync(health *gochu.Health, current *gochu.Current, fresh FreshnessView) *gochu.Sync {
+func replicaSync(health *gochujang.Health, current *gochujang.Current, fresh FreshnessView) *gochujang.Sync {
 	if fresh.Sync != nil && strings.EqualFold(fresh.Sync.Mode, "replica") {
 		return fresh.Sync
 	}
@@ -284,16 +284,16 @@ func replicaSync(health *gochu.Health, current *gochu.Current, fresh FreshnessVi
 	return nil
 }
 
-func buildReplicaOps(health *gochu.Health, current *gochu.Current, fresh FreshnessView, sync *gochu.Sync) OpsView {
+func buildReplicaOps(health *gochujang.Health, current *gochujang.Current, fresh FreshnessView, sync *gochujang.Sync) OpsView {
 	lastState, lastAt := "", ""
 	if health != nil {
-		lastState = health.Gochu.LastReportedState
-		lastAt = health.Gochu.LastReportedAt
-		if lastState == "" && !strings.EqualFold(health.Gochu.State, "unknown") {
-			lastState = health.Gochu.State
+		lastState = health.Gochujang.LastReportedState
+		lastAt = health.Gochujang.LastReportedAt
+		if lastState == "" && !strings.EqualFold(health.Gochujang.State, "unknown") {
+			lastState = health.Gochujang.State
 		}
 		if lastAt == "" {
-			lastAt = health.Gochu.StatusExport.GeneratedAt
+			lastAt = health.Gochujang.StatusExport.GeneratedAt
 		}
 	}
 	if lastState == "" && current != nil {

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 type ProvenanceItem struct {
@@ -34,7 +34,7 @@ type SourceView struct {
 }
 
 type ObservationView struct {
-	Obs            gochu.Observation
+	Obs            gochujang.Observation
 	Headline       string
 	WorldName      string
 	HasMoreContent bool
@@ -78,7 +78,7 @@ type FilterOption struct {
 	Selected bool
 }
 
-func newObservationView(o gochu.Observation) ObservationView {
+func newObservationView(o gochujang.Observation) ObservationView {
 	headline := observationHeadline(o.Content)
 	more := strings.TrimSpace(o.Content) != "" && len(strings.TrimSpace(o.Content)) > len(headline)+16
 	v := ObservationView{
@@ -128,7 +128,7 @@ func safeURLValue(v *string) string {
 
 // observationDomain prefers the retrieval metadata and falls back to the
 // legacy source string for older observation rows.
-func observationDomain(o gochu.Observation) string {
+func observationDomain(o gochujang.Observation) string {
 	for _, candidate := range []*string{o.FinalURL, o.RequestedURL, o.Source} {
 		if candidate != nil {
 			if host := hostOf(*candidate); host != "" {
@@ -197,7 +197,7 @@ func stripNoiseAnnotation(line string) string {
 // observationProvenance collects source, domain and retrieval facts that the
 // record carries. New schema fields win; the parameters used by older rows are
 // the fallback. Links are emitted only for http(s) URLs.
-func observationProvenance(o gochu.Observation) []ProvenanceItem {
+func observationProvenance(o gochujang.Observation) []ProvenanceItem {
 	items := make([]ProvenanceItem, 0, 6)
 	seen := map[string]bool{}
 	add := func(label, value, href string) {
@@ -298,7 +298,7 @@ func hostOf(s string) string {
 }
 
 // observationFacets builds world and trust counts for the field-notes index.
-func observationFacets(all []gochu.Observation) ([]Facet, []Facet) {
+func observationFacets(all []gochujang.Observation) ([]Facet, []Facet) {
 	worldCounts := map[string]int{}
 	trustCounts := map[string]int{}
 	for _, o := range all {

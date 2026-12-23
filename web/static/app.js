@@ -21,7 +21,7 @@
   button.addEventListener("click", function () {
     var next = effectiveTheme() === "dark" ? "light" : "dark";
     root.setAttribute("data-theme", next);
-    try { window.localStorage.setItem("gochu-theme", next); } catch (e) { /* private mode */ }
+    try { window.localStorage.setItem("gochujang-theme", next); } catch (e) { /* private mode */ }
     updateToggle();
     if (window.gochuApplyThemeColor) window.gochuApplyThemeColor();
   });

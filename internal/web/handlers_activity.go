@@ -4,13 +4,13 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 type ActivityPage struct {
 	Base
-	Steps      []gochu.Step
-	Sessions   map[string]gochu.Session
+	Steps      []gochujang.Step
+	Sessions   map[string]gochujang.Session
 	SessionID  string
 	Kind       string
 	Status     string
@@ -23,9 +23,9 @@ type ActivityPage struct {
 
 type ActivityDetailPage struct {
 	Base
-	Step    gochu.Step
-	Detail  gochu.StepDetail
-	Session *gochu.Session
+	Step    gochujang.Step
+	Detail  gochujang.StepDetail
+	Session *gochujang.Session
 }
 
 func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
@@ -42,8 +42,8 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	}
 	const limit = 100
 
-	steps, meta, err := s.loadActivity(ctx, gochu.ActivityQuery{
-		ListOptions: gochu.ListOptions{Limit: limit, Offset: offset, Order: "desc"},
+	steps, meta, err := s.loadActivity(ctx, gochujang.ActivityQuery{
+		ListOptions: gochujang.ListOptions{Limit: limit, Offset: offset, Order: "desc"},
 		SessionID:   sessionID,
 		Kind:        kind,
 		Status:      status,
@@ -54,7 +54,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	}
 	sessions := s.sessionMap(ctx)
 
-	base := s.base(r, "/activity", "Activity — gochu.", "The harness-recorded step trace behind the research record.")
+	base := s.base(r, "/activity", "Activity — gochujang.", "The harness-recorded step trace behind the research record.")
 	base.Freshness = Freshness(meta)
 	s.render(w, r, "activity", ActivityPage{
 		Base:       base,
@@ -83,18 +83,18 @@ func (s *Server) activityDetail(w http.ResponseWriter, r *http.Request) {
 
 	step, meta, err := s.loadStep(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
 		s.renderError(w, r, http.StatusBadGateway, "The step could not be loaded.")
 		return
 	}
-	var session *gochu.Session
+	var session *gochujang.Session
 	if v, _, err := s.loadSession(ctx, step.SessionID); err == nil {
 		session = &v
 	}
-	base := s.base(r, "/activity/"+raw, "Step "+raw+" — gochu.", "A raw harness step, including model output where recorded.")
+	base := s.base(r, "/activity/"+raw, "Step "+raw+" — gochujang.", "A raw harness step, including model output where recorded.")
 	base.Freshness = Freshness(meta)
 	s.render(w, r, "activity_detail", ActivityDetailPage{
 		Base:    base,
@@ -104,4 +104,6 @@ func (s *Server) activityDetail(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func gochoParseDetail(step gochu.Step) gochu.StepDetail { return gochu.ParseStepDetail(step) }
+func gochoParseDetail(step gochujang.Step) gochujang.StepDetail {
+	return gochujang.ParseStepDetail(step)
+}

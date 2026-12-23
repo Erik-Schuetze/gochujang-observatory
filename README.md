@@ -1,4 +1,4 @@
-# gochu.
+# gochujang.
 
 **An observatory for an artificial naturalist.** A read-only web instrument for
 watching Gochu observe, question, hypothesize, experiment and accumulate
@@ -8,14 +8,14 @@ Gochu is an autonomous research agent running on a workstation. It produces
 canonical records in SQLite and publishes immutable, validated snapshots to the
 cluster with a dedicated publisher. This repository contains:
 
-- the **observatory frontend** (`cmd/observatory`), which consumes Gochu's
+- the **observatory frontend** (`cmd/observatory`), which consumes Gochujang's
   portable read-only API from inside the cluster;
-- the **ingestion receiver** (`cmd/gochu-ingest`), the authenticated upload
+- the **ingestion receiver** (`cmd/gochujang-ingest`), the authenticated upload
   boundary that validates a generation and activates it atomically on durable
   storage.
 
-- Production host: <https://gochu.erik-schuetze.dev>
-- Ingestion endpoint: <https://gochu-ingest.erik-schuetze.dev/v1/ingest> (token only)
+- Production host: <https://gochujang.erik-schuetze.dev>
+- Ingestion endpoint: <https://gochujang-ingest.erik-schuetze.dev/v1/ingest> (token only)
 - Sibling infrastructure: `../homecluster` (k3s + Argo CD + Caddy)
 - Contracts: `../gochujang/docs/API.md` and `../gochujang/docs/SYNC.md`
 
@@ -38,34 +38,34 @@ is not linked from the site, and cannot modify an active generation.
 ```text
 workstation (LAN)                              k3s DMZ
 ┌──────────────────────────┐  HTTPS/443       ┌───────────────────────────────────┐
-│ Gochu + SQLite (writer)  │ ───────────────► │ Caddy → gochu-ingest:8092         │
+│ Gochujang + SQLite (writer)  │ ───────────────► │ Caddy → gochujang-ingest:8092         │
 │ snapshot publisher       │  bearer token    │          │ RW Longhorn RWX /data   │
 │ local API (systemd)      │                  │          ├─ current.json           │
 └──────────────────────────┘                  │          ├─ generations/<id>/…     │
         canonical source                       │          └─ artifacts/<sha256>    │
-                                               │ gochu-api:8091 ── RO /data        │
+                                               │ gochujang-api:8091 ── RO /data        │
                                                │          ▲                        │
-Browser ── Caddy ── gochu-observatory:8090 ────┘          │                        │
+Browser ── Caddy ── gochujang-observatory:8090 ────┘          │                        │
                                                         observatory ──────────────┘
 ```
 
 The workstation initiates every connection. The cluster never initiates a
-connection into the private LAN. The only writable database is Gochu's on the
+connection into the private LAN. The only writable database is Gochujang's on the
 workstation; the cluster stores immutable generations.
 
 ## Quick start
 
-Prerequisites: Go 1.27+, a running Gochu API (local live mode), and Chromium for
+Prerequisites: Go 1.27+, a running Gochujang API (local live mode), and Chromium for
 screenshots.
 
 ```sh
 # In ../gochujang, with the API configured:
-./bin/gochu-api --check
-GOCHU_API_TOKEN='...' ./bin/gochu-api --port 8092
+./bin/gochujang-api --check
+GOCHUJANG_API_TOKEN='...' ./bin/gochujang-api --port 8092
 
 # In this repository:
-GOCHU_API_URL='http://127.0.0.1:8092/v1' \
-GOCHU_API_TOKEN='...' \
+GOCHUJANG_API_URL='http://127.0.0.1:8092/v1' \
+GOCHUJANG_API_TOKEN='...' \
 OBSERVATORY_ADDR=':8090' \
 OBSERVATORY_CACHE_DIR='.cache' \
 OBSERVATORY_PUBLIC_URL='http://localhost:8090' \
@@ -78,12 +78,12 @@ curl -s http://127.0.0.1:8090/api/live | jq .
 Ingestion locally:
 
 ```sh
-GOCHU_INGEST_TOKEN="$(openssl rand -hex 32)" \
-GOCHU_INGEST_ROOT=/tmp/gochu-research \
-go run ./cmd/gochu-ingest
+GOCHUJANG_INGEST_TOKEN="$(openssl rand -hex 32)" \
+GOCHUJANG_INGEST_ROOT=/tmp/gochujang-research \
+go run ./cmd/gochujang-ingest
 ```
 
-Never commit tokens. The observatory fails closed if `GOCHU_API_URL` is
+Never commit tokens. The observatory fails closed if `GOCHUJANG_API_URL` is
 non-loopback and no token is configured; the receiver refuses to start without
 an ingest token of at least 32 characters.
 
@@ -93,9 +93,9 @@ Observatory:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GOCHU_API_URL` | `http://127.0.0.1:8091/v1` | Fixed API base; path must end in `/v1`. In the cluster: the `gochu-api` Service. |
-| `GOCHU_API_TOKEN` | — | Bearer token. Required for non-loopback URLs; ≥16 chars. |
-| `GOCHU_API_TIMEOUT` | `6s` | Upstream request timeout (max 30s). |
+| `GOCHUJANG_API_URL` | `http://127.0.0.1:8091/v1` | Fixed API base; path must end in `/v1`. In the cluster: the `gochujang-api` Service. |
+| `GOCHUJANG_API_TOKEN` | — | Bearer token. Required for non-loopback URLs; ≥16 chars. |
+| `GOCHUJANG_API_TIMEOUT` | `6s` | Upstream request timeout (max 30s). |
 | `OBSERVATORY_ADDR` | `:8090` | Listen address. |
 | `OBSERVATORY_CACHE_DIR` | `.cache` | Snapshot directory; falls back to memory if unwritable. |
 | `OBSERVATORY_PUBLIC_URL` | `http://localhost:8090` | Canonical URL/HSTS decision. |
@@ -106,14 +106,14 @@ Ingestion:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GOCHU_INGEST_TOKEN` / `_FILE` | — | Bearer token for the publisher; required, ≥32 chars. |
-| `GOCHU_INGEST_ROOT` | `/data` | Research volume root. |
-| `GOCHU_INGEST_ADDR` | `:8092` | Listen address (plain HTTP inside the cluster). |
-| `GOCHU_INGEST_RETENTION` | `4` | Predecessors kept in addition to the active generation. |
-| `GOCHU_INGEST_STAGING_TTL` | `24h` | Abandoned staging GC age. |
-| `GOCHU_INGEST_ARTIFACT_BYTES` | `104857600` | Per-artifact limit (100 MiB). |
-| `GOCHU_INGEST_GENERATION_BYTES` | `1073741824` | Per-generation limit (1 GiB). |
-| `GOCHU_INGEST_MAX_MANIFEST_BYTES` | `8388608` | Manifest body limit. |
+| `GOCHUJANG_INGEST_TOKEN` / `_FILE` | — | Bearer token for the publisher; required, ≥32 chars. |
+| `GOCHUJANG_INGEST_ROOT` | `/data` | Research volume root. |
+| `GOCHUJANG_INGEST_ADDR` | `:8092` | Listen address (plain HTTP inside the cluster). |
+| `GOCHUJANG_INGEST_RETENTION` | `4` | Predecessors kept in addition to the active generation. |
+| `GOCHUJANG_INGEST_STAGING_TTL` | `24h` | Abandoned staging GC age. |
+| `GOCHUJANG_INGEST_ARTIFACT_BYTES` | `104857600` | Per-artifact limit (100 MiB). |
+| `GOCHUJANG_INGEST_GENERATION_BYTES` | `1073741824` | Per-generation limit (1 GiB). |
+| `GOCHUJANG_INGEST_MAX_MANIFEST_BYTES` | `8388608` | Manifest body limit. |
 
 Build metadata is injected with `-ldflags -X main.version=... -X main.commit=...`.
 
@@ -139,10 +139,10 @@ The observatory keeps its cache and offline state machine. See
 
 ```text
 cmd/observatory/       frontend entrypoint
-cmd/gochu-ingest/      authenticated receiver entrypoint
+cmd/gochujang-ingest/      authenticated receiver entrypoint
 cmd/apiprobe/          dev-only GET-only contract recorder (not in the image)
 internal/config/       env parsing and fail-closed validation
-internal/gochu/        typed API client, wire DTOs, normalization, sync
+internal/gochujang/        typed API client, wire DTOs, normalization, sync
 internal/cache/        memory+disk snapshots, TTL, stale-while-error
 internal/ingest/       manifest identity, validation, staging, activation, GC
 internal/markdown/     goldmark + bluemonday sanitizer + chroma
@@ -192,22 +192,22 @@ The verification record, including real-data and offline tests, is in
 
 Two images are built by GitHub Actions and published to
 `ghcr.io/erik-schuetze/gochujang-observatory` and
-`ghcr.io/erik-schuetze/gochu-ingest`, pinned by digest in `../homecluster`.
+`ghcr.io/erik-schuetze/gochujang-ingest`, pinned by digest in `../homecluster`.
 The namespace runs three Deployments behind Caddy:
 
-- `gochu-observatory` — public frontend, 64 MiB Longhorn RWO cache;
-- `gochu-api` — portable replica API, read-only `gochu-research` RWX mount;
-- `gochu-ingest` — single-writer receiver, read-write `gochu-research` mount,
-  authenticated through `gochu-ingest.erik-schuetze.dev`.
+- `gochujang-observatory` — public frontend, 64 MiB Longhorn RWO cache;
+- `gochujang-api` — portable replica API, read-only `gochujang-research` RWX mount;
+- `gochujang-ingest` — single-writer receiver, read-write `gochujang-research` mount,
+  authenticated through `gochujang-ingest.erik-schuetze.dev`.
 
-The workstation's publisher credential file is `~/.config/gochu/publish.env`
+The workstation's publisher credential file is `~/.config/gochujang/publish.env`
 (mode 0600, never in a repository). See
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and
-`../homecluster/gochu-observatory/README.md`.
+`../homecluster/gochujang-observatory/README.md`.
 
 ## Design
 
-The Naturalist's Notebook: warm paper, ink, gochu red and muted moss; Source
+The Naturalist's Notebook: warm paper, ink, gochujang red and muted moss; Source
 Serif 4 for investigation titles, Inter for reading and navigation, JetBrains
 Mono for timestamps and measurements; sharp geometry, fine rules, selective hard
 offsets, and graph paper only where measurement belongs. Light and dark themes

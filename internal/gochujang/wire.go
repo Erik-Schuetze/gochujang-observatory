@@ -1,5 +1,5 @@
-// Package gochu is the observatory's typed client for Gochu's read-only HTTP API.
-package gochu
+// Package gochujang is the observatory's typed client for Gochujang's read-only HTTP API.
+package gochujang
 
 import "encoding/json"
 
@@ -39,20 +39,20 @@ type StatusExport struct {
 }
 
 type Health struct {
-	Object        string        `json:"object"`
-	APIVersion    string        `json:"api_version"`
-	Release       string        `json:"release"`
-	GeneratedAt   string        `json:"generated_at"`
-	Status        string        `json:"status"`
-	UptimeSeconds float64       `json:"uptime_seconds"`
-	Mode          string        `json:"mode"`
-	Reachability  string        `json:"reachability"`
-	Sync          *Sync         `json:"sync"`
-	API           HealthAPI     `json:"api"`
-	Database      DatabaseInfo  `json:"database"`
-	Gochu         HealthGochu   `json:"gochu"`
-	Checks        []HealthCheck `json:"checks"`
-	Warnings      []string      `json:"warnings"`
+	Object        string          `json:"object"`
+	APIVersion    string          `json:"api_version"`
+	Release       string          `json:"release"`
+	GeneratedAt   string          `json:"generated_at"`
+	Status        string          `json:"status"`
+	UptimeSeconds float64         `json:"uptime_seconds"`
+	Mode          string          `json:"mode"`
+	Reachability  string          `json:"reachability"`
+	Sync          *Sync           `json:"sync"`
+	API           HealthAPI       `json:"api"`
+	Database      DatabaseInfo    `json:"database"`
+	Gochujang     HealthGochujang `json:"gochujang"`
+	Checks        []HealthCheck   `json:"checks"`
+	Warnings      []string        `json:"warnings"`
 }
 
 // Sync is the additive replication metadata served by the API in replica mode.
@@ -88,7 +88,7 @@ type Bind struct {
 	Loopback bool   `json:"loopback"`
 }
 
-type HealthGochu struct {
+type HealthGochujang struct {
 	State             string       `json:"state"`
 	Reachability      string       `json:"reachability"`
 	LastReportedState string       `json:"last_reported_state"`
@@ -778,7 +778,7 @@ type Metrics struct {
 	GeneratedAt string          `json:"generated_at"`
 	API         json.RawMessage `json:"api"`
 	Database    json.RawMessage `json:"database"`
-	Gochu       json.RawMessage `json:"gochu"`
+	Gochujang   json.RawMessage `json:"gochujang"`
 	Model       json.RawMessage `json:"model"`
 	Resources   json.RawMessage `json:"resources"`
 }

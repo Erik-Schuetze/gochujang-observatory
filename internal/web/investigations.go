@@ -7,7 +7,7 @@ import (
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/chart"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -24,13 +24,13 @@ func (s *Server) investigations(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	var (
-		threads  []gochu.ThreadSummary
+		threads  []gochujang.ThreadSummary
 		meta     cache.Meta
-		sessions map[string]gochu.Session
+		sessions map[string]gochujang.Session
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		v, m, err := s.loadThreads(gctx, gochu.ListOptions{Limit: 500})
+		v, m, err := s.loadThreads(gctx, gochujang.ListOptions{Limit: 500})
 		if err == nil {
 			threads, meta = v.Items, m
 		}
@@ -44,16 +44,16 @@ func (s *Server) investigations(w http.ResponseWriter, r *http.Request) {
 
 	if threads == nil {
 		// Fall back to questions if the derived thread index is unavailable.
-		if v, m, err := s.loadQuestions(ctx, gochu.QuestionQuery{ListOptions: gochu.ListOptions{Limit: 500}}); err == nil {
+		if v, m, err := s.loadQuestions(ctx, gochujang.QuestionQuery{ListOptions: gochujang.ListOptions{Limit: 500}}); err == nil {
 			meta = m
 			for _, q := range v.Items {
-				threads = append(threads, gochu.ThreadSummary{Question: q})
+				threads = append(threads, gochujang.ThreadSummary{Question: q})
 			}
 		}
 	}
 
 	// Load each thread so the list and the dossier share one set of counts.
-	full := make([]gochu.Thread, len(threads))
+	full := make([]gochujang.Thread, len(threads))
 	loaded := make([]bool, len(threads))
 	tg, tgctx := errgroup.WithContext(ctx)
 	tg.SetLimit(8)
@@ -81,7 +81,7 @@ func (s *Server) investigations(w http.ResponseWriter, r *http.Request) {
 		items = append(items, itemFromSummary(t, sessions))
 	}
 
-	base := s.base(r, "/investigations", "Investigations — gochu.", "The questions Gochu has recorded, with the evidence, hypotheses and experiments attached to each.")
+	base := s.base(r, "/investigations", "Investigations — gochujang.", "The questions Gochu has recorded, with the evidence, hypotheses and experiments attached to each.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "investigations", InvestigationListPage{
 		Base:   base,
@@ -92,7 +92,7 @@ func (s *Server) investigations(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -101,7 +101,7 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 
 	thread, meta, err := s.loadThread(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
@@ -110,11 +110,11 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		session    *gochu.Session
-		episodes   []gochu.Episode
-		notes      []gochu.Note
-		allObs     []gochu.Observation
-		runs       = make(map[string][]gochu.ExperimentRun)
+		session    *gochujang.Session
+		episodes   []gochujang.Episode
+		notes      []gochujang.Note
+		allObs     []gochujang.Observation
+		runs       = make(map[string][]gochujang.ExperimentRun)
 		questionID = thread.Question.ID
 	)
 	g, gctx := errgroup.WithContext(ctx)
@@ -127,20 +127,20 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 			return nil
 		})
 		g.Go(func() error {
-			if v, _, err := s.loadNotes(gctx, gochu.NoteQuery{SessionID: sid, ListOptions: gochu.ListOptions{Limit: 100}}); err == nil {
+			if v, _, err := s.loadNotes(gctx, gochujang.NoteQuery{SessionID: sid, ListOptions: gochujang.ListOptions{Limit: 100}}); err == nil {
 				notes = v.Items
 			}
 			return nil
 		})
 	}
 	g.Go(func() error {
-		if v, _, err := s.loadEpisodes(gctx, gochu.EpisodeQuery{ListOptions: gochu.ListOptions{Limit: 500}}); err == nil {
+		if v, _, err := s.loadEpisodes(gctx, gochujang.EpisodeQuery{ListOptions: gochujang.ListOptions{Limit: 500}}); err == nil {
 			episodes = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{World: "synthetic", Action: "probe", ListOptions: gochu.ListOptions{Limit: 500}}); err == nil {
+		if v, _, err := s.loadObservations(gctx, gochujang.ObservationQuery{World: "synthetic", Action: "probe", ListOptions: gochujang.ListOptions{Limit: 500}}); err == nil {
 			allObs = v.Items
 		}
 		return nil
@@ -148,7 +148,7 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 	for _, exp := range thread.Experiments {
 		expID := exp.ID
 		g.Go(func() error {
-			if v, _, err := s.loadRuns(gctx, gochu.RunQuery{ExperimentID: expID, ListOptions: gochu.ListOptions{Limit: 100}}); err == nil {
+			if v, _, err := s.loadRuns(gctx, gochujang.RunQuery{ExperimentID: expID, ListOptions: gochujang.ListOptions{Limit: 100}}); err == nil {
 				runs[expID] = v.Items
 			}
 			return nil
@@ -160,7 +160,7 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 	linked := episodesTaggedWith(questionID, episodes)
 	linked = excludeEpisodes(linked, sessionEpisodes)
 
-	allEpisodes := make([]gochu.Episode, 0, len(sessionEpisodes)+len(linked))
+	allEpisodes := make([]gochujang.Episode, 0, len(sessionEpisodes)+len(linked))
 	allEpisodes = append(allEpisodes, sessionEpisodes...)
 	allEpisodes = append(allEpisodes, linked...)
 	sort.SliceStable(allEpisodes, func(i, j int) bool {
@@ -197,7 +197,7 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	base := s.base(r, "/investigations/"+id, truncatePlain(thread.Question.Text, 70)+" — gochu.", truncatePlain(thread.Question.Text, 155))
+	base := s.base(r, "/investigations/"+id, truncatePlain(thread.Question.Text, 70)+" — gochujang.", truncatePlain(thread.Question.Text, 155))
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "investigation", InvestigationPage{
 		Base:                 base,
@@ -229,12 +229,12 @@ func (s *Server) investigation(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func episodesForSession(episodes []gochu.Episode, thread *gochu.Thread) []gochu.Episode {
+func episodesForSession(episodes []gochujang.Episode, thread *gochujang.Thread) []gochujang.Episode {
 	if thread.Question.SessionID == nil {
 		return nil
 	}
 	sid := *thread.Question.SessionID
-	var out []gochu.Episode
+	var out []gochujang.Episode
 	for _, e := range episodes {
 		if e.SessionID != nil && *e.SessionID == sid {
 			out = append(out, e)
@@ -246,12 +246,12 @@ func episodesForSession(episodes []gochu.Episode, thread *gochu.Thread) []gochu.
 	return out
 }
 
-func excludeEpisodes(items []gochu.Episode, exclude []gochu.Episode) []gochu.Episode {
+func excludeEpisodes(items []gochujang.Episode, exclude []gochujang.Episode) []gochujang.Episode {
 	seen := make(map[string]bool, len(exclude))
 	for _, e := range exclude {
 		seen[e.ID] = true
 	}
-	out := make([]gochu.Episode, 0, len(items))
+	out := make([]gochujang.Episode, 0, len(items))
 	for _, e := range items {
 		if !seen[e.ID] {
 			out = append(out, e)

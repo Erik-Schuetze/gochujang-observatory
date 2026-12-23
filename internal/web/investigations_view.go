@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 type InvestigationCounts struct {
@@ -22,7 +22,7 @@ type InvestigationCounts struct {
 	Children    int
 }
 
-func countsFromThread(t gochu.Thread) InvestigationCounts {
+func countsFromThread(t gochujang.Thread) InvestigationCounts {
 	return InvestigationCounts{
 		Origins:     len(t.OriginObservations),
 		Theories:    len(t.Theories),
@@ -33,7 +33,7 @@ func countsFromThread(t gochu.Thread) InvestigationCounts {
 	}
 }
 
-func countsFromSummary(t gochu.ThreadSummary) InvestigationCounts {
+func countsFromSummary(t gochujang.ThreadSummary) InvestigationCounts {
 	return InvestigationCounts{
 		Origins:     len(t.OriginObservationIDs),
 		Theories:    Count(t.Counts, "theories"),
@@ -93,8 +93,8 @@ func investigationGroupLabel(key string) string {
 }
 
 type InvestigationItem struct {
-	Question    gochu.Question
-	Session     *gochu.Session
+	Question    gochujang.Question
+	Session     *gochujang.Session
 	Mock        bool
 	Synthetic   bool
 	StatusKey   string
@@ -108,7 +108,7 @@ type InvestigationGroup struct {
 	Items []InvestigationItem
 }
 
-func itemFromThread(t gochu.Thread, sessions map[string]gochu.Session) InvestigationItem {
+func itemFromThread(t gochujang.Thread, sessions map[string]gochujang.Session) InvestigationItem {
 	item := InvestigationItem{
 		Question:    t.Question,
 		Mock:        false,
@@ -126,7 +126,7 @@ func itemFromThread(t gochu.Thread, sessions map[string]gochu.Session) Investiga
 	return item
 }
 
-func itemFromSummary(t gochu.ThreadSummary, sessions map[string]gochu.Session) InvestigationItem {
+func itemFromSummary(t gochujang.ThreadSummary, sessions map[string]gochujang.Session) InvestigationItem {
 	item := InvestigationItem{
 		Question:    t.Question,
 		StatusKey:   investigationStatusKey(t.Question.Status),
@@ -177,12 +177,12 @@ func groupInvestigations(items []InvestigationItem) []InvestigationGroup {
 // -------------------------------------------------------------- page shaping
 
 type NoteView struct {
-	Note    gochu.Note
+	Note    gochujang.Note
 	Title   string
 	Excerpt string
 }
 
-func noteViews(items []gochu.Note) []NoteView {
+func noteViews(items []gochujang.Note) []NoteView {
 	out := make([]NoteView, 0, len(items))
 	for _, n := range items {
 		excerpt := AfterFirstLine(n.Text)
@@ -237,15 +237,15 @@ type ConclusionEventView struct {
 
 type InvestigationPage struct {
 	Base
-	Thread          gochu.Thread
-	Question        gochu.Question
-	Session         *gochu.Session
-	SessionEpisodes []gochu.Episode
-	LinkedEpisodes  []gochu.Episode
+	Thread          gochujang.Thread
+	Question        gochujang.Question
+	Session         *gochujang.Session
+	SessionEpisodes []gochujang.Episode
+	LinkedEpisodes  []gochujang.Episode
 	Notes           []NoteView
 	Experiments     []ExperimentView
 	Predictions     []PredictionView
-	Revisions       []gochu.Revision
+	Revisions       []gochujang.Revision
 	Calibration     bool
 	Mock            bool
 	StatusKey       string
@@ -270,7 +270,7 @@ type InvestigationPage struct {
 // lifecycleEvents merges the question lifecycle from the thread with the
 // detail fields, keeping the API's append-only order and removing duplicate
 // event IDs. Thread events win when both are present.
-func lifecycleEvents(thread gochu.Thread) []LifecycleEventView {
+func lifecycleEvents(thread gochujang.Thread) []LifecycleEventView {
 	events := thread.Events
 	if len(events) == 0 {
 		events = thread.Question.LifecycleEvents
@@ -312,14 +312,14 @@ func lifecycleEvents(thread gochu.Thread) []LifecycleEventView {
 
 // conclusionEvents returns recorded conclusion events newest-first, without
 // inventing one from journal prose or an experiment conclusion.
-func conclusionEvents(thread gochu.Thread) []ConclusionEventView {
+func conclusionEvents(thread gochujang.Thread) []ConclusionEventView {
 	events := thread.Conclusions
 	if len(events) == 0 {
 		events = thread.Question.Conclusions
 	}
 	if len(events) == 0 {
 		if latest := firstConclusion(thread); latest != nil {
-			events = []gochu.QuestionEvent{*latest}
+			events = []gochujang.QuestionEvent{*latest}
 		}
 	}
 	seen := map[string]bool{}
@@ -347,7 +347,7 @@ func conclusionEvents(thread gochu.Thread) []ConclusionEventView {
 	return out
 }
 
-func firstConclusion(thread gochu.Thread) *gochu.QuestionEvent {
+func firstConclusion(thread gochujang.Thread) *gochujang.QuestionEvent {
 	if thread.LatestConclusion != nil {
 		return thread.LatestConclusion
 	}
@@ -357,7 +357,7 @@ func firstConclusion(thread gochu.Thread) *gochu.QuestionEvent {
 // conclusionStatusNote states the canonical status when a recorded conclusion
 // exists that the question status does not reflect. It never resolves the
 // question on the page's own authority.
-func conclusionStatusNote(question gochu.Question, latest *ConclusionEventView) string {
+func conclusionStatusNote(question gochujang.Question, latest *ConclusionEventView) string {
 	if latest == nil {
 		return ""
 	}
@@ -369,8 +369,8 @@ func conclusionStatusNote(question gochu.Question, latest *ConclusionEventView) 
 
 // episodesTaggedWith returns episodes that name the question in their tags.
 // The link is an explicit recorded tag, not an inferred narrative.
-func episodesTaggedWith(questionID string, episodes []gochu.Episode) []gochu.Episode {
-	var out []gochu.Episode
+func episodesTaggedWith(questionID string, episodes []gochujang.Episode) []gochujang.Episode {
+	var out []gochujang.Episode
 	// Tags seen in the record use a lower-case q- form of the question id.
 	for _, e := range episodes {
 		if HasTag(e.Tags, questionID) || HasTag(e.Tags, "q-"+questionID) {
@@ -383,7 +383,7 @@ func episodesTaggedWith(questionID string, episodes []gochu.Episode) []gochu.Epi
 	return out
 }
 
-func nextStepView(episodes []gochu.Episode) *NextStepView {
+func nextStepView(episodes []gochujang.Episode) *NextStepView {
 	for _, e := range episodes {
 		if e.CausalSummary == nil || strings.TrimSpace(*e.CausalSummary) == "" {
 			continue
@@ -399,7 +399,7 @@ func nextStepView(episodes []gochu.Episode) *NextStepView {
 	return nil
 }
 
-func conclusionView(experiments []gochu.Experiment) *ConclusionView {
+func conclusionView(experiments []gochujang.Experiment) *ConclusionView {
 	var latest *ConclusionView
 	for _, e := range experiments {
 		if e.Conclusion == nil || strings.TrimSpace(*e.Conclusion) == "" {
@@ -419,7 +419,7 @@ func conclusionView(experiments []gochu.Experiment) *ConclusionView {
 	return latest
 }
 
-func statusNote(question gochu.Question, linked []gochu.Episode) string {
+func statusNote(question gochujang.Question, linked []gochujang.Episode) string {
 	if investigationStatusKey(question.Status) != "open" || len(linked) == 0 {
 		return ""
 	}

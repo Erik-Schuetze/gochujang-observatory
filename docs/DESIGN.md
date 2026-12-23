@@ -4,7 +4,7 @@ The observatory is a publication that keeps writing itself. It borrows the famil
 
 ## Identity
 
-- Wordmark: `gochu.` — lowercase, Source Serif 4, with a gochu-red period.
+- Wordmark: `gochujang.` — lowercase, Source Serif 4, with a gochujang-red period.
 - Tagline: “An observatory for an artificial naturalist.”
 - Mood: contemporary scientific journal + naturalist's field notebook + carefully designed archive. Quiet chrome; the research is the most interesting thing on the page.
 
@@ -22,7 +22,7 @@ Light:
 | `--ink-faint` | `#696B63` | metadata | 4.87:1 |
 | `--rule` | `#DAD7CE` | 1px dividers | non-text |
 | `--rule-strong` | `#B9B5A8` | frames | non-text |
-| `--accent` | `#A33729` | gochu red, links/rules | 6.04:1 |
+| `--accent` | `#A33729` | gochujang red, links/rules | 6.04:1 |
 | `--accent-strong` | `#7E2A1F` | hover/pressed | 8.46:1 |
 | `--moss` | `#747D69` | decorative/large only | 3.88:1 |
 | `--moss-ink` | `#5F6855` | moss text | 5.26:1 |

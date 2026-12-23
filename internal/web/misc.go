@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"sort"
 
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -13,7 +13,7 @@ import (
 
 func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -21,61 +21,61 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	sess, meta, err := s.loadSession(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
 		s.renderError(w, r, http.StatusBadGateway, "The session could not be loaded.")
 		return
 	}
-	var episodes []gochu.Episode
-	var notes []gochu.Note
-	var questions []gochu.Question
-	var obs []gochu.Observation
-	var activity []gochu.Step
+	var episodes []gochujang.Episode
+	var notes []gochujang.Note
+	var questions []gochujang.Question
+	var obs []gochujang.Observation
+	var activity []gochujang.Step
 	includeMock := true
 	includeSynthetic := true
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		if v, _, err := s.loadEpisodes(gctx, gochu.EpisodeQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
+		if v, _, err := s.loadEpisodes(gctx, gochujang.EpisodeQuery{SessionID: id, ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
 			episodes = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadNotes(gctx, gochu.NoteQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
+		if v, _, err := s.loadNotes(gctx, gochujang.NoteQuery{SessionID: id, ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
 			notes = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadQuestions(gctx, gochu.QuestionQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
+		if v, _, err := s.loadQuestions(gctx, gochujang.QuestionQuery{SessionID: id, ListOptions: gochujang.ListOptions{Limit: 100}, IncludeMock: &includeMock}); err == nil {
 			questions = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadObservations(gctx, gochu.ObservationQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 500}, IncludeMock: &includeMock, IncludeSynthetic: &includeSynthetic}); err == nil {
+		if v, _, err := s.loadObservations(gctx, gochujang.ObservationQuery{SessionID: id, ListOptions: gochujang.ListOptions{Limit: 500}, IncludeMock: &includeMock, IncludeSynthetic: &includeSynthetic}); err == nil {
 			obs = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		if v, _, err := s.loadActivity(gctx, gochu.ActivityQuery{SessionID: id, ListOptions: gochu.ListOptions{Limit: 20, Order: "desc"}, IncludeMock: &includeMock}); err == nil {
+		if v, _, err := s.loadActivity(gctx, gochujang.ActivityQuery{SessionID: id, ListOptions: gochujang.ListOptions{Limit: 20, Order: "desc"}, IncludeMock: &includeMock}); err == nil {
 			activity = v.Items
 		}
 		return nil
 	})
 	_ = g.Wait()
 
-	base := s.base(r, "/sessions/"+id, "Session "+shortID(id)+" — gochu.", "A recorded Gochu session.")
+	base := s.base(r, "/sessions/"+id, "Session "+shortID(id)+" — gochujang.", "A recorded Gochujang session.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "session", SessionPage{Base: base, Session: sess, Episodes: episodes, Notes: notes, Questions: questions, Observations: obs, Activity: activity})
 }
 
 func (s *Server) sessionRaw(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -84,7 +84,7 @@ func (s *Server) sessionRaw(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) episode(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -92,27 +92,27 @@ func (s *Server) episode(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	ep, meta, err := s.loadEpisode(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
 		s.renderError(w, r, http.StatusBadGateway, "The episode could not be loaded.")
 		return
 	}
-	var session *gochu.Session
+	var session *gochujang.Session
 	if ep.SessionID != nil {
 		if v, _, err := s.loadSession(ctx, *ep.SessionID); err == nil {
 			session = &v
 		}
 	}
-	base := s.base(r, "/episodes/"+id, ep.Title+" — gochu.", truncatePlain(ep.Summary, 155))
+	base := s.base(r, "/episodes/"+id, ep.Title+" — gochujang.", truncatePlain(ep.Summary, 155))
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "episode", EpisodePage{Base: base, Episode: ep, Session: session})
 }
 
 func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -120,20 +120,20 @@ func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	n, meta, err := s.loadNote(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
 		s.renderError(w, r, http.StatusBadGateway, "The note could not be loaded.")
 		return
 	}
-	var session *gochu.Session
+	var session *gochujang.Session
 	if n.SessionID != nil {
 		if v, _, err := s.loadSession(ctx, *n.SessionID); err == nil {
 			session = &v
 		}
 	}
-	var obs []gochu.Observation
+	var obs []gochujang.Observation
 	g, gctx := errgroup.WithContext(ctx)
 	for _, oid := range n.ObservationIDs {
 		oid := oid
@@ -147,14 +147,14 @@ func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 	_ = g.Wait()
 	sort.Slice(obs, func(i, j int) bool { return ParseTime(obs[i].CreatedAt).Before(ParseTime(obs[j].CreatedAt)) })
 
-	base := s.base(r, "/notes/"+id, "Research note — gochu.", "A model-authored research note recorded by the harness.")
+	base := s.base(r, "/notes/"+id, "Research note — gochujang.", "A model-authored research note recorded by the harness.")
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "note", NotePage{Base: base, Note: n, Session: session, Observations: obs})
 }
 
 func (s *Server) theory(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !gochu.ValidID(id) {
+	if !gochujang.ValidID(id) {
 		s.notFound(w, r)
 		return
 	}
@@ -162,20 +162,20 @@ func (s *Server) theory(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	t, meta, err := s.loadTheory(ctx, id)
 	if err != nil {
-		if gochu.IsNotFound(err) {
+		if gochujang.IsNotFound(err) {
 			s.notFound(w, r)
 			return
 		}
 		s.renderError(w, r, http.StatusBadGateway, "The theory could not be loaded.")
 		return
 	}
-	var q *gochu.Question
+	var q *gochujang.Question
 	if t.QuestionID != nil {
 		if v, _, err := s.loadQuestion(ctx, *t.QuestionID); err == nil {
 			q = &v
 		}
 	}
-	base := s.base(r, "/theories/"+id, "Theory "+shortID(id)+" — gochu.", truncatePlain(t.Statement, 155))
+	base := s.base(r, "/theories/"+id, "Theory "+shortID(id)+" — gochujang.", truncatePlain(t.Statement, 155))
 	base.Freshness = s.freshness(ctx, meta)
 	s.render(w, r, "theory", TheoryPage{Base: base, Theory: t, Question: q})
 }
@@ -183,7 +183,7 @@ func (s *Server) theory(w http.ResponseWriter, r *http.Request) {
 // ------------------------------------------------------------------ static pages
 
 func (s *Server) about(w http.ResponseWriter, r *http.Request) {
-	base := s.base(r, "/about", "About — gochu.", "What Gochu is, what this observatory is, and how to read its records.")
+	base := s.base(r, "/about", "About — gochujang.", "What Gochu is, what this observatory is, and how to read its records.")
 	s.render(w, r, "about", AboutPage{Base: base})
 }
 
@@ -191,31 +191,31 @@ func (s *Server) about(w http.ResponseWriter, r *http.Request) {
 
 type SessionPage struct {
 	Base
-	Session      gochu.Session
-	Episodes     []gochu.Episode
-	Notes        []gochu.Note
-	Questions    []gochu.Question
-	Observations []gochu.Observation
-	Activity     []gochu.Step
+	Session      gochujang.Session
+	Episodes     []gochujang.Episode
+	Notes        []gochujang.Note
+	Questions    []gochujang.Question
+	Observations []gochujang.Observation
+	Activity     []gochujang.Step
 }
 
 type EpisodePage struct {
 	Base
-	Episode gochu.Episode
-	Session *gochu.Session
+	Episode gochujang.Episode
+	Session *gochujang.Session
 }
 
 type NotePage struct {
 	Base
-	Note         gochu.Note
-	Session      *gochu.Session
-	Observations []gochu.Observation
+	Note         gochujang.Note
+	Session      *gochujang.Session
+	Observations []gochujang.Observation
 }
 
 type TheoryPage struct {
 	Base
-	Theory   gochu.Theory
-	Question *gochu.Question
+	Theory   gochujang.Theory
+	Question *gochujang.Question
 }
 
 type AboutPage struct{ Base }

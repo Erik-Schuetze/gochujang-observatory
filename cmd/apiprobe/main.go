@@ -1,5 +1,5 @@
-// Command apiprobe records a small, GET-only contract snapshot from the Gochu
-// API for replay tests. It never reads Gochu's database, workspace or files.
+// Command apiprobe records a small, GET-only contract snapshot from the Gochujang
+// API for replay tests. It never reads Gochujang's database, workspace or files.
 // It is a development tool and is not part of the observatory image.
 package main
 
@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/config"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 func main() {
@@ -24,7 +24,7 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
-	client, err := gochu.New(gochu.Options{BaseURL: cfg.BaseURL, Token: cfg.APIToken, Timeout: cfg.Timeout, Version: "apiprobe"})
+	client, err := gochujang.New(gochujang.Options{BaseURL: cfg.BaseURL, Token: cfg.APIToken, Timeout: cfg.Timeout, Version: "apiprobe"})
 	if err != nil {
 		fatal(err)
 	}
@@ -45,46 +45,46 @@ func main() {
 		{"current", func(ctx context.Context) (any, error) { return client.Current(ctx) }},
 		{"metrics", func(ctx context.Context) (any, error) { return client.Metrics(ctx) }},
 		{"sessions", func(ctx context.Context) (any, error) {
-			return client.Sessions(ctx, gochu.SessionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Sessions(ctx, gochujang.SessionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"activity", func(ctx context.Context) (any, error) {
-			return client.Activity(ctx, gochu.ActivityQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Activity(ctx, gochujang.ActivityQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"observations", func(ctx context.Context) (any, error) {
-			return client.Observations(ctx, gochu.ObservationQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Observations(ctx, gochujang.ObservationQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"questions", func(ctx context.Context) (any, error) {
-			return client.Questions(ctx, gochu.QuestionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Questions(ctx, gochujang.QuestionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"threads", func(ctx context.Context) (any, error) {
-			return client.Threads(ctx, gochu.ListOptions{Limit: 500})
+			return client.Threads(ctx, gochujang.ListOptions{Limit: 500})
 		}},
 		{"episodes", func(ctx context.Context) (any, error) {
-			return client.Episodes(ctx, gochu.EpisodeQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Episodes(ctx, gochujang.EpisodeQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"notes", func(ctx context.Context) (any, error) {
-			return client.Notes(ctx, gochu.NoteQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Notes(ctx, gochujang.NoteQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"theories", func(ctx context.Context) (any, error) {
-			return client.Theories(ctx, gochu.TheoryQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Theories(ctx, gochujang.TheoryQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"predictions", func(ctx context.Context) (any, error) {
-			return client.Predictions(ctx, gochu.PredictionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Predictions(ctx, gochujang.PredictionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"revisions", func(ctx context.Context) (any, error) {
-			return client.Revisions(ctx, gochu.RevisionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Revisions(ctx, gochujang.RevisionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"surprises", func(ctx context.Context) (any, error) {
-			return client.Surprises(ctx, gochu.SurpriseQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Surprises(ctx, gochujang.SurpriseQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"experiments", func(ctx context.Context) (any, error) {
-			return client.Experiments(ctx, gochu.ExperimentQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Experiments(ctx, gochujang.ExperimentQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"experiment-runs", func(ctx context.Context) (any, error) {
-			return client.ExperimentRuns(ctx, gochu.RunQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.ExperimentRuns(ctx, gochujang.RunQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"artifacts", func(ctx context.Context) (any, error) {
-			return client.Artifacts(ctx, gochu.ArtifactQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+			return client.Artifacts(ctx, gochujang.ArtifactQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"memory", func(ctx context.Context) (any, error) { return client.Memory(ctx) }},
 		{"skills", func(ctx context.Context) (any, error) { return client.Skills(ctx) }},

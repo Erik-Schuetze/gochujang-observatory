@@ -105,7 +105,7 @@ func buildGenerationV2(t *testing.T, seq int64, counts map[string]int64, statusB
 func buildGenerationSchema(t *testing.T, schemaVersion int, seq int64, counts map[string]int64, statusBytes []byte, artifacts map[string][]byte) *gen {
 	t.Helper()
 	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "gochu.db")
+	dbPath := filepath.Join(dir, "gochujang.db")
 	createSnapshotVersion(t, dbPath, schemaVersion, counts)
 	snapshot, err := os.ReadFile(dbPath)
 	if err != nil {
@@ -377,7 +377,7 @@ func TestSchemaV2MissingTableRejected(t *testing.T) {
 	status := []byte(`{"state":"thinking"}`)
 	counts := v2Counts()
 
-	dbPath := filepath.Join(t.TempDir(), "gochu.db")
+	dbPath := filepath.Join(t.TempDir(), "gochujang.db")
 	createSnapshotVersion(t, dbPath, 2, counts)
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -412,7 +412,7 @@ func TestSchemaV2CountMismatchRejected(t *testing.T) {
 	declared["observation_sources"] = 5
 
 	dbCounts := v2Counts()
-	dbPath := filepath.Join(t.TempDir(), "gochu.db")
+	dbPath := filepath.Join(t.TempDir(), "gochujang.db")
 	createSnapshotVersion(t, dbPath, 2, dbCounts)
 	snapshot, err := os.ReadFile(dbPath)
 	if err != nil {
@@ -438,7 +438,7 @@ func TestSchemaV2ForeignKeyViolationRejected(t *testing.T) {
 	counts := v2Counts()
 	counts["observation_sources"] = 1
 
-	dbPath := filepath.Join(t.TempDir(), "gochu.db")
+	dbPath := filepath.Join(t.TempDir(), "gochujang.db")
 	createSnapshotVersion(t, dbPath, 2, counts)
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -483,7 +483,7 @@ func TestHappyPathAndImmutability(t *testing.T) {
 	id := e.publish(g)
 
 	cur := readCurrent(t, e.root)
-	if cur.GenerationID != id || cur.Sequence != 1 || cur.SnapshotPath != "generations/"+id+"/snapshot/gochu.db" {
+	if cur.GenerationID != id || cur.Sequence != 1 || cur.SnapshotPath != "generations/"+id+"/snapshot/gochujang.db" {
 		t.Fatalf("bad current.json: %+v", cur)
 	}
 	if _, err := os.Stat(filepath.Join(e.root, "generations", id, "manifest.json")); err != nil {
@@ -493,12 +493,12 @@ func TestHappyPathAndImmutability(t *testing.T) {
 		t.Fatalf("artifact not stored: %v", err)
 	}
 
-	before, _ := os.ReadFile(filepath.Join(e.root, "generations", id, "snapshot", "gochu.db"))
+	before, _ := os.ReadFile(filepath.Join(e.root, "generations", id, "snapshot", "gochujang.db"))
 	resp, body := e.req(http.MethodPut, "/v1/ingest/generations/"+id+"/snapshot", testToken, "application/octet-stream", []byte("tampered"))
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("active snapshot upload should be idempotent, got %d %s", resp.StatusCode, body)
 	}
-	after, _ := os.ReadFile(filepath.Join(e.root, "generations", id, "snapshot", "gochu.db"))
+	after, _ := os.ReadFile(filepath.Join(e.root, "generations", id, "snapshot", "gochujang.db"))
 	if !bytes.Equal(before, after) {
 		t.Fatal("active generation was modified")
 	}
@@ -598,7 +598,7 @@ func TestInterruptedUploadLeavesNoPartial(t *testing.T) {
 	if rerr == nil || rerr.Code != "upload_interrupted" {
 		t.Fatalf("expected upload_interrupted, got %v", rerr)
 	}
-	staging := filepath.Join(e.root, "staging", "generations", id, "snapshot", "gochu.db")
+	staging := filepath.Join(e.root, "staging", "generations", id, "snapshot", "gochujang.db")
 	if _, err := os.Stat(staging); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("partial staging file exists: %v", err)
 	}

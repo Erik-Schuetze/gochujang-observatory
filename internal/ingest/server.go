@@ -34,36 +34,36 @@ type Config struct {
 
 func LoadConfig() (Config, error) {
 	cfg := Config{
-		Addr:             env("GOCHU_INGEST_ADDR", ":8092"),
-		Root:             env("GOCHU_INGEST_ROOT", "/data"),
-		Retention:        envInt("GOCHU_INGEST_RETENTION", 4),
-		ArtifactBytes:    envBytes("GOCHU_INGEST_ARTIFACT_BYTES", 100<<20),
-		GenerationBytes:  envBytes("GOCHU_INGEST_GENERATION_BYTES", 1<<30),
-		MaxManifestBytes: envBytes("GOCHU_INGEST_MAX_MANIFEST_BYTES", 8<<20),
-		LogLevel:         strings.ToLower(env("GOCHU_INGEST_LOG_LEVEL", "info")),
+		Addr:             env("GOCHUJANG_INGEST_ADDR", ":8092"),
+		Root:             env("GOCHUJANG_INGEST_ROOT", "/data"),
+		Retention:        envInt("GOCHUJANG_INGEST_RETENTION", 4),
+		ArtifactBytes:    envBytes("GOCHUJANG_INGEST_ARTIFACT_BYTES", 100<<20),
+		GenerationBytes:  envBytes("GOCHUJANG_INGEST_GENERATION_BYTES", 1<<30),
+		MaxManifestBytes: envBytes("GOCHUJANG_INGEST_MAX_MANIFEST_BYTES", 8<<20),
+		LogLevel:         strings.ToLower(env("GOCHUJANG_INGEST_LOG_LEVEL", "info")),
 	}
-	ttl, err := time.ParseDuration(env("GOCHU_INGEST_STAGING_TTL", "24h"))
+	ttl, err := time.ParseDuration(env("GOCHUJANG_INGEST_STAGING_TTL", "24h"))
 	if err != nil || ttl <= 0 {
-		return cfg, errors.New("GOCHU_INGEST_STAGING_TTL must be a positive duration")
+		return cfg, errors.New("GOCHUJANG_INGEST_STAGING_TTL must be a positive duration")
 	}
 	cfg.StagingTTL = ttl
 
-	token := strings.TrimSpace(os.Getenv("GOCHU_INGEST_TOKEN"))
+	token := strings.TrimSpace(os.Getenv("GOCHUJANG_INGEST_TOKEN"))
 	if token == "" {
-		if file := strings.TrimSpace(os.Getenv("GOCHU_INGEST_TOKEN_FILE")); file != "" {
+		if file := strings.TrimSpace(os.Getenv("GOCHUJANG_INGEST_TOKEN_FILE")); file != "" {
 			raw, err := os.ReadFile(file)
 			if err != nil {
-				return cfg, fmt.Errorf("read GOCHU_INGEST_TOKEN_FILE: %w", err)
+				return cfg, fmt.Errorf("read GOCHUJANG_INGEST_TOKEN_FILE: %w", err)
 			}
 			token = strings.TrimSpace(string(raw))
 		}
 	}
 	if len(token) < 32 {
-		return cfg, errors.New("GOCHU_INGEST_TOKEN is required and must be at least 32 characters")
+		return cfg, errors.New("GOCHUJANG_INGEST_TOKEN is required and must be at least 32 characters")
 	}
 	cfg.Token = token
 	if cfg.Retention < 0 {
-		return cfg, errors.New("GOCHU_INGEST_RETENTION must not be negative")
+		return cfg, errors.New("GOCHUJANG_INGEST_RETENTION must not be negative")
 	}
 	return cfg, nil
 }
@@ -417,10 +417,10 @@ func readLimited(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, *
 
 func declaredSize(r *http.Request) (int64, *reqError) {
 	var x int64 = -1
-	if v := strings.TrimSpace(r.Header.Get("X-Gochu-Size")); v != "" {
+	if v := strings.TrimSpace(r.Header.Get("X-Gochujang-Size")); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 0 {
-			return 0, badRequest("invalid_request", "X-Gochu-Size must be a non-negative integer")
+			return 0, badRequest("invalid_request", "X-Gochujang-Size must be a non-negative integer")
 		}
 		x = n
 	}
@@ -429,7 +429,7 @@ func declaredSize(r *http.Request) (int64, *reqError) {
 		cl = r.ContentLength
 	}
 	if x >= 0 && cl >= 0 && x != cl {
-		return 0, badRequest("size_mismatch", "X-Gochu-Size and Content-Length disagree")
+		return 0, badRequest("size_mismatch", "X-Gochujang-Size and Content-Length disagree")
 	}
 	if x >= 0 {
 		return x, nil

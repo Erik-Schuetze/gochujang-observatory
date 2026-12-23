@@ -12,7 +12,7 @@
 
   try {
     var q = new URLSearchParams(window.location.search).get("theme");
-    var stored = window.localStorage.getItem("gochu-theme");
+    var stored = window.localStorage.getItem("gochujang-theme");
     var theme = (q === "light" || q === "dark") ? q : (stored === "light" || stored === "dark" ? stored : "");
     if (theme) document.documentElement.setAttribute("data-theme", theme);
   } catch (e) {

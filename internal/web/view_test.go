@@ -12,7 +12,7 @@ import (
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/config"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 func ended(s string) *string { return &s }
@@ -21,7 +21,7 @@ func TestFreshnessCached(t *testing.T) {
 	f := Freshness(cache.Meta{
 		Source:    "cached",
 		FetchedAt: time.Now().Add(-2 * time.Minute),
-		Err:       &gochu.OfflineError{Err: io.EOF},
+		Err:       &gochujang.OfflineError{Err: io.EOF},
 	})
 	if !f.IsCached || f.IsLive {
 		t.Fatalf("freshness=%+v", f)
@@ -32,24 +32,24 @@ func TestFreshnessCached(t *testing.T) {
 }
 
 func TestBuildOpsStates(t *testing.T) {
-	h := &gochu.Health{Gochu: gochu.HealthGochu{
+	h := &gochujang.Health{Gochujang: gochujang.HealthGochujang{
 		State:        "thinking",
-		Session:      &gochu.Session{ID: "S-8d98db3edf1ba5ba", Status: "thinking", StartedAt: "2026-12-03T16:00:00+00:00"},
-		StatusExport: gochu.StatusExport{GeneratedAt: "2026-12-03T16:01:00+00:00"},
+		Session:      &gochujang.Session{ID: "S-8d98db3edf1ba5ba", Status: "thinking", StartedAt: "2026-12-03T16:00:00+00:00"},
+		StatusExport: gochujang.StatusExport{GeneratedAt: "2026-12-03T16:01:00+00:00"},
 	}}
 	ops := BuildOps(h, nil, FreshnessView{Source: "live"})
 	if ops.Code != "active" || !ops.Active {
 		t.Fatalf("active ops=%+v", ops)
 	}
 
-	h.Gochu.Session.EndedAt = ended("2026-12-03T16:02:00+00:00")
-	h.Gochu.Session.Status = "budget_exhausted"
+	h.Gochujang.Session.EndedAt = ended("2026-12-03T16:02:00+00:00")
+	h.Gochujang.Session.Status = "budget_exhausted"
 	ops = BuildOps(h, nil, FreshnessView{Source: "live"})
 	if ops.Code != "idle" {
 		t.Fatalf("idle ops=%+v", ops)
 	}
 
-	h.Gochu.StatusExport.Stale = true
+	h.Gochujang.StatusExport.Stale = true
 	ops = BuildOps(h, nil, FreshnessView{Source: "live"})
 	if ops.Code != "stale" {
 		t.Fatalf("stale ops=%+v", ops)
@@ -63,7 +63,7 @@ func TestBuildOpsStates(t *testing.T) {
 
 func TestReplicaFreshness(t *testing.T) {
 	now := time.Now().UTC()
-	sync := &gochu.Sync{
+	sync := &gochujang.Sync{
 		Mode: "replica", Available: true, GenerationID: "g-0000000042-3f9a1c0b77de54aa",
 		Sequence: 42, SnapshotCreatedAt: now.Add(-2 * time.Minute).Format(time.RFC3339),
 		ReceivedAt: now.Add(-1 * time.Minute).Format(time.RFC3339), AgeSeconds: 60,
@@ -98,18 +98,18 @@ func TestReplicaFreshness(t *testing.T) {
 
 func TestReplicaOpsNeverActive(t *testing.T) {
 	now := time.Now().UTC()
-	sync := &gochu.Sync{
+	sync := &gochujang.Sync{
 		Mode: "replica", Available: true, Sequence: 42,
 		ReceivedAt: now.Add(-30 * time.Second).Format(time.RFC3339), AgeSeconds: 30,
 	}
 	// A stale "running" session in the replicated data must never be rendered as
 	// currently running.
-	current := &gochu.Current{
+	current := &gochujang.Current{
 		Mode: "replica", Sync: sync,
-		Session:      &gochu.Session{ID: "S-8d98db3edf1ba5ba", Status: "running"},
-		StatusExport: gochu.StatusExport{GeneratedAt: now.Add(-10 * time.Minute).Format(time.RFC3339), Stale: true},
+		Session:      &gochujang.Session{ID: "S-8d98db3edf1ba5ba", Status: "running"},
+		StatusExport: gochujang.StatusExport{GeneratedAt: now.Add(-10 * time.Minute).Format(time.RFC3339), Stale: true},
 	}
-	health := &gochu.Health{Mode: "replica", Sync: sync, Gochu: gochu.HealthGochu{
+	health := &gochujang.Health{Mode: "replica", Sync: sync, Gochujang: gochujang.HealthGochujang{
 		State: "unknown", Reachability: "unknown",
 		LastReportedState: "running", LastReportedAt: now.Add(-10 * time.Minute).Format(time.RFC3339),
 		Session: current.Session,
@@ -140,11 +140,11 @@ func TestReplicaOpsNeverActive(t *testing.T) {
 func TestHomeExhibitionExcludesPlumbingAndBookkeeping(t *testing.T) {
 	realSession := "S-1111111111111111"
 	mockSession := "S-2222222222222222"
-	sessions := map[string]gochu.Session{
+	sessions := map[string]gochujang.Session{
 		realSession: {ID: realSession, Provenance: "real"},
 		mockSession: {ID: mockSession, Provenance: "mock"},
 	}
-	episodes := []gochu.Episode{
+	episodes := []gochujang.Episode{
 		{ID: "EP-real", SessionID: &realSession, Title: "Closed a question", Outcome: ended("Resolved."), Tags: []string{"synthetic"}},
 		{ID: "EP-mock", SessionID: &mockSession, Title: "Mock loop", Outcome: ended("plumbing-validated"), Tags: []string{"mock", "harness-test"}},
 		{ID: "EP-harness", SessionID: &realSession, Title: "Session without accepted checkpoint", Outcome: ended("incomplete"), Tags: []string{"harness-generated", "no-checkpoint"}},
@@ -154,7 +154,7 @@ func TestHomeExhibitionExcludesPlumbingAndBookkeeping(t *testing.T) {
 		t.Fatalf("exhibition=%+v", exhibition)
 	}
 
-	notes := []gochu.Note{
+	notes := []gochujang.Note{
 		{ID: "N-real", SessionID: &realSession, CreatedAt: "2026-12-03T20:00:00+00:00", Text: "A research note."},
 		{ID: "N-mock", SessionID: &mockSession, CreatedAt: "2026-12-03T20:01:00+00:00", Text: "A plumbing note."},
 	}
@@ -165,13 +165,13 @@ func TestHomeExhibitionExcludesPlumbingAndBookkeeping(t *testing.T) {
 }
 
 func TestProbePoints(t *testing.T) {
-	mk := func(id, sid string, x, y, y1, y2 float64) gochu.Observation {
+	mk := func(id, sid string, x, y, y1, y2 float64) gochujang.Observation {
 		p, _ := json.Marshal(map[string]float64{"x": x, "y": y})
 		f, _ := json.Marshal(map[string]float64{"y1": y1, "y2": y2})
 		s := sid
-		return gochu.Observation{ID: id, SessionID: &s, World: "synthetic", Action: "probe", Params: p, Features: f}
+		return gochujang.Observation{ID: id, SessionID: &s, World: "synthetic", Action: "probe", Params: p, Features: f}
 	}
-	points, series := probePoints([]gochu.Observation{
+	points, series := probePoints([]gochujang.Observation{
 		mk("OBS-0000000000000001", "S-1111111111111111", 0, 0, 0.1, 0.2),
 		mk("OBS-0000000000000002", "S-1111111111111111", 1, 0, 1.1, 0.4),
 	})
@@ -185,7 +185,7 @@ func TestObservationSchemaV2AndLegacy(t *testing.T) {
 		"requested_url":"https://example.org/start","final_url":"https://example.org/final","retrieved_at":"2026-12-03T17:00:00+00:00",
 		"http_status":200,"content_type":"text/html","raw_sha256":"abc",
 		"sources":[{"id":1,"rank":1,"url":"https://example.org/result","title":"Result","snippet":"Snippet","engine":"searxng","retrieved_at":"2026-12-03T17:00:00+00:00"}]}`
-	var o gochu.Observation
+	var o gochujang.Observation
 	if err := json.Unmarshal([]byte(v2), &o); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestObservationSchemaV2AndLegacy(t *testing.T) {
 		t.Fatalf("schema v2 not decoded: %+v", o)
 	}
 
-	var legacy gochu.Observation
+	var legacy gochujang.Observation
 	if err := json.Unmarshal([]byte(`{"id":"OBS-0000000000000002","world":"web","source":"searxng"}`), &legacy); err != nil {
 		t.Fatal(err)
 	}
@@ -212,10 +212,10 @@ func TestObservationViewSafeSourceLinks(t *testing.T) {
 	req := "https://example.org/start"
 	final := "HTTPS://EXAMPLE.ORG/final"
 	rank := 2
-	o := gochu.Observation{
+	o := gochujang.Observation{
 		ID: "OBS-0000000000000003", World: "web", Content: "Title: Result",
 		RequestedURL: &req, FinalURL: &final,
-		Sources: []gochu.ObservationSource{
+		Sources: []gochujang.ObservationSource{
 			{Rank: &rank, URL: &good, Title: &good},
 			{URL: &bad, Title: &bad},
 		},
@@ -239,13 +239,13 @@ func TestLifecycleAndConclusionViews(t *testing.T) {
 	open := "open"
 	concluded := "concluded"
 	note := "residual stayed below threshold"
-	thread := gochu.Thread{
-		Question: gochu.Question{ID: "Q-1111111111111111", Status: "open"},
-		Events: []gochu.QuestionEvent{
+	thread := gochujang.Thread{
+		Question: gochujang.Question{ID: "Q-1111111111111111", Status: "open"},
+		Events: []gochujang.QuestionEvent{
 			{ID: "QEV-0000000000000001", Event: "conclude", FromStatus: &open, ToStatus: concluded, Note: &note, CreatedAt: "2026-12-03T17:00:00+00:00"},
 			{ID: "QEV-0000000000000002", Event: "reopen", FromStatus: &concluded, ToStatus: open, CreatedAt: "2026-12-03T18:00:00+00:00"},
 		},
-		Conclusions: []gochu.QuestionEvent{
+		Conclusions: []gochujang.QuestionEvent{
 			{ID: "QEV-0000000000000001", Event: "conclude", ToStatus: concluded, Note: &note},
 		},
 	}
@@ -267,7 +267,7 @@ func TestSharedPredictionViewResolutionProvenance(t *testing.T) {
 	id := "OBS-0000000000000001"
 	session := "S-1111111111111111"
 	note := "resolved against the cited draw"
-	p := gochu.Prediction{
+	p := gochujang.Prediction{
 		ID: "PRED-0000000000000001", Resolved: true, ResolvedByKind: &kind, ResolvedByID: &id,
 		ResolvedSessionID: &session, ResolutionNote: &note, ExperimentIDs: []string{"EXP-0000000000000001"},
 	}
@@ -275,7 +275,7 @@ func TestSharedPredictionViewResolutionProvenance(t *testing.T) {
 	if !v.Resolved || v.ResolvedByHref != "/observations/"+id || v.ResolvedSessionHref != "/sessions/"+session || !v.Preregistered || v.ResolutionNote != note {
 		t.Fatalf("prediction view=%+v", v)
 	}
-	unresolved := newPredictionView(gochu.Prediction{ID: "PRED-0000000000000002", ResolutionNote: &note})
+	unresolved := newPredictionView(gochujang.Prediction{ID: "PRED-0000000000000002", ResolutionNote: &note})
 	if unresolved.Resolved || unresolved.Resolution != "unresolved" || unresolved.ResolutionNote != "" {
 		t.Fatalf("unresolved prose was treated as resolution: %+v", unresolved)
 	}
@@ -285,7 +285,7 @@ func TestArtifactViewRecordedProvenance(t *testing.T) {
 	ct, source := "application/json", "experiment_output"
 	step := int64(42)
 	s := &Server{}
-	v := s.artifactView(t.Context(), gochu.Artifact{
+	v := s.artifactView(t.Context(), gochujang.Artifact{
 		ID: "ART-0000000000000001", Name: "result.json", Kind: "experiment_output",
 		Retrievable: false, ContentType: &ct, Source: &source, StepID: &step,
 	})
@@ -332,7 +332,7 @@ func TestTextHelpers(t *testing.T) {
 
 func TestInvestigationLifecycleTemplate(t *testing.T) {
 	u, _ := url.Parse("http://127.0.0.1:1/v1")
-	client, err := gochu.New(gochu.Options{BaseURL: u, Timeout: time.Second})
+	client, err := gochujang.New(gochujang.Options{BaseURL: u, Timeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,11 +342,11 @@ func TestInvestigationLifecycleTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("template parse: %v", err)
 	}
-	q := gochu.Question{ID: "Q-1111111111111111", Text: "A recorded question", Status: "open"}
+	q := gochujang.Question{ID: "Q-1111111111111111", Text: "A recorded question", Status: "open"}
 	latest := &ConclusionEventView{ID: "QEV-0000000000000001", Text: "The recorded conclusion.", ToStatus: "concluded", CreatedAt: "2026-12-03T17:00:00+00:00"}
 	page := InvestigationPage{
 		Base:                 newBase("/investigations/Q-1111111111111111", "test", "desc", "test", "abc", "test"),
-		Thread:               gochu.Thread{Question: q},
+		Thread:               gochujang.Thread{Question: q},
 		Question:             q,
 		StatusLabel:          "open",
 		Timeline:             []LifecycleEventView{{ID: "QEV-0000000000000001", EventLabel: "conclude", FromStatus: "open", ToStatus: "concluded", HasTransition: true, Note: "A recorded note.", CreatedAt: "2026-12-03T17:00:00+00:00"}},
@@ -369,7 +369,7 @@ func TestInvestigationLifecycleTemplate(t *testing.T) {
 
 func TestTemplatesParseAndHomeRendersEmpty(t *testing.T) {
 	u, _ := url.Parse("http://127.0.0.1:1/v1")
-	client, err := gochu.New(gochu.Options{BaseURL: u, Timeout: time.Second})
+	client, err := gochujang.New(gochujang.Options{BaseURL: u, Timeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

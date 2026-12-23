@@ -15,7 +15,7 @@ import (
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/chart"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochu"
+	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
 func (s *Server) reqCtx(r *http.Request) (context.Context, context.CancelFunc) {
@@ -26,12 +26,12 @@ func (s *Server) base(r *http.Request, path, title, description string) Base {
 	return newBase(path, title, description, s.cfg.Version, s.cfg.Commit, s.assetVersion())
 }
 
-func (s *Server) sessionMap(ctx context.Context) map[string]gochu.Session {
-	page, _, err := s.loadSessions(ctx, gochu.SessionQuery{ListOptions: gochu.ListOptions{Limit: 500}})
+func (s *Server) sessionMap(ctx context.Context) map[string]gochujang.Session {
+	page, _, err := s.loadSessions(ctx, gochujang.SessionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 	if err != nil {
-		return map[string]gochu.Session{}
+		return map[string]gochujang.Session{}
 	}
-	m := make(map[string]gochu.Session, len(page.Items))
+	m := make(map[string]gochujang.Session, len(page.Items))
 	for _, v := range page.Items {
 		m[v.ID] = v
 	}
@@ -45,7 +45,7 @@ func pick(current, next cache.Meta) cache.Meta {
 	return current
 }
 
-func hasSyntheticOrigin(obs []gochu.Observation) bool {
+func hasSyntheticOrigin(obs []gochujang.Observation) bool {
 	for _, o := range obs {
 		if o.World == "synthetic" {
 			return true
@@ -106,7 +106,7 @@ func defaultStr(s, fallback string) string {
 	return s
 }
 
-func probePoints(items []gochu.Observation) ([]chart.Point, []chart.Series) {
+func probePoints(items []gochujang.Observation) ([]chart.Point, []chart.Series) {
 	points := make([]chart.Point, 0, len(items))
 	counts := map[string]int{}
 	for _, o := range items {

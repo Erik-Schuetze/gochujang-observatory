@@ -11,16 +11,16 @@ import (
 )
 
 const (
-	FormatName      = "gochu-research-snapshot"
+	FormatName      = "gochujang-research-snapshot"
 	FormatVersion   = 1
 	ProtocolVersion = 1
-	// MinSchemaVer is the oldest Gochu SQLite schema this receiver understands.
+	// MinSchemaVer is the oldest Gochujang SQLite schema this receiver understands.
 	// Schema v1 snapshots remain coherent and are still accepted.
 	MinSchemaVer = 1
-	// BuildSchemaVer is the newest Gochu SQLite schema this receiver was built
+	// BuildSchemaVer is the newest Gochujang SQLite schema this receiver was built
 	// for. Schema v2 adds observation_sources and question_events.
 	BuildSchemaVer   = 2
-	SnapshotRelPath  = "snapshot/gochu.db"
+	SnapshotRelPath  = "snapshot/gochujang.db"
 	StatusRelPath    = "status/status.json"
 	generationPrefix = "g-"
 )
