@@ -224,3 +224,7 @@ See [`docs/DESIGN.md`](docs/DESIGN.md).
 - The human clean-session report is not a canonical record and is not served.
 
 Gochu is the organism. The observatory is an instrument for observing it.
+
+## License
+
+MIT — see `LICENSE`.
