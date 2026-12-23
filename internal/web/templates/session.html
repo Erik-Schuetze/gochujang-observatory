@@ -23,6 +23,15 @@
         {{if .Record.ToolErrors}}<p class="small">{{plural .Record.ToolErrors "tool call returned an error" "tool calls returned errors"}}. Counts include failed attempts.</p>{{end}}
         <p class="entry-meta">{{plural .Record.ModelCalls "model response" "model responses"}} · {{numP .Record.ModelSeconds 1}} s across returned responses · {{if .Record.CompletionEstimated}}about {{end}}{{plural .Record.CompletionTokens "generated token" "generated tokens"}}</p>
       </section>
+      {{with .Record.Habitat}}
+      <section class="section">
+        <div class="section-head"><h2>Workspace</h2><span class="count">{{.Kind}}</span></div>
+        <p>{{if .FirstSession}}New workspace{{else}}Returning to a persistent workspace{{end}} · {{plural .InitialFiles "file initially supplied" "files initially supplied"}}.</p>
+        <p>{{if .Listed}}Listed the root.{{else}}No successful direct root listing.{{end}} {{if .InitialFiles}}{{plural .SeedReads "direct read" "direct reads"}} and {{plural .SeedRuns "successful run" "successful runs"}} at the original paths.{{end}}</p>
+        <p class="small">Indirect access through code may be missing. Changes and deletions persist.</p>
+        <details><summary>Initial contents · version {{.Version}}</summary><p class="small">SHA-256 of the supplied collection</p><pre>{{.SHA256}}</pre></details>
+      </section>
+      {{end}}
       {{end}}
       <section class="section">
         <div class="section-head"><h2>Episodes</h2><span class="count">{{len .Episodes}}</span></div>

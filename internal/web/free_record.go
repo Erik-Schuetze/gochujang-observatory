@@ -9,7 +9,19 @@ import (
 
 // A v1 record covers the whole session, even when only the last page of
 // activity is loaded. Older snapshots have no such record.
+type habitatRecord struct {
+	Kind         string `json:"kind"`
+	Version      int    `json:"version"`
+	SHA256       string `json:"sha256"`
+	InitialFiles int    `json:"initial_files"`
+	FirstSession bool   `json:"first_session"`
+	Listed       bool   `json:"listed"`
+	SeedReads    int    `json:"seed_reads"`
+	SeedRuns     int    `json:"seed_runs"`
+}
+
 type freeRecord struct {
+	Habitat             *habitatRecord `json:"habitat"`
 	Version             int            `json:"version"`
 	End                 string         `json:"end"`
 	Actions             map[string]int `json:"actions"`
