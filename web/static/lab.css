@@ -1,29 +1,13 @@
-/* lab.css — workshop experiments, artifacts and ad-hoc runs.
-   Owner: workshop feature. */
+/* lab.css — artifacts and observations.
+   Owner: artifact and observation surfaces. */
 
 /* -------------------------------------------------------------- laboratory */
-.lab-question { border-left: 3px solid var(--accent); padding: .6rem .9rem; background: var(--accent-wash); max-width: 78ch; }
 .empty-state { border: 1px solid var(--rule-strong); background: var(--paper-raised); padding: 1.2rem 1.4rem; max-width: 74ch; }
 .empty-state p { margin: 0 0 .6rem; }
 .empty-state p:last-child { margin-bottom: 0; }
-.adhoc-run { border-top: 1px solid var(--rule); padding: 1rem 0 1.2rem; }
-.adhoc-run h3 { margin: .2rem 0 .4rem; }
 .artifact-figure { margin: 0 0 1.5rem; border: 1px solid var(--rule-strong); background: var(--paper-raised); padding: .8rem; box-shadow: 6px 6px 0 var(--shadow-block); }
 .artifact-figure img { width: 100%; }
 .artifact-figure figcaption { margin-top: .6rem; font-size: .8rem; color: var(--ink-faint); }
-.artifact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; border: 1px solid var(--rule); padding: 1rem; background: var(--paper-raised); }
-
-/* ------------------------------------------------------- workshop feature */
-.work-feature { border-top: 2px solid var(--ink); padding-top: 1rem; margin-bottom: 2.4rem; }
-.work-feature-title { font-family: var(--serif, Georgia, serif); font-size: clamp(1.6rem, 3.4vw, 2.5rem); line-height: 1.15; margin: .3rem 0 .8rem; max-width: 30ch; }
-.work-feature-title a { text-decoration: none; color: var(--ink); }
-.work-feature-title a:hover { color: var(--accent); text-decoration: underline; }
-.work-conclusion { max-width: 68ch; }
-.work-raw { border: 1px solid var(--rule); background: var(--paper-raised); padding: .85rem 1.1rem; }
-.work-raw > summary { cursor: pointer; font-family: var(--mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); }
-.work-raw > summary:hover { color: var(--accent); }
-.work-raw .adhoc-run > summary { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; cursor: pointer; font-size: .88rem; }
-.adhoc-body { padding-top: .7rem; }
 
 /* ------------------------------------------------------ artifact inventory */
 .artifact-inventory { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
@@ -72,7 +56,6 @@
 .field-note-content-full { max-height: none; overflow: visible; }
 
 @media (max-width: 760px) {
-  .work-feature-title { max-width: none; }
   .artifact-item { align-items: flex-start; flex-direction: column; gap: .2rem; }
   .artifact-table-wrap .artifact-table { display: table; width: 100%; white-space: normal; }
   .artifact-table-wrap .artifact-table td { max-width: none; }

@@ -1,0 +1,35 @@
+{{define "artifacts"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Artifacts</p>
+    <h1>Artifacts</h1>
+    <p class="lede">Files, plots and other outputs registered by Gochu's harness.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  {{if .Artifacts}}
+  <ul class="artifact-inventory">
+    {{range .Artifacts}}
+    <li class="artifact-item">
+      <div class="artifact-item-main">
+        <a href="/artifacts/{{.ID}}">{{.Name}}</a>
+        <span class="tag">{{humanize .Kind}}</span>
+      </div>
+      <div class="artifact-item-meta">
+        <span class="mono">{{default (deref .ContentType) (default .File.ContentType "file")}}</span>
+        {{with .Source}}<span>source {{.}}</span>{{end}}
+        {{with .StepID}}<a href="/activity/{{.}}">step {{.}}</a>{{end}}
+        {{with .SessionID}}<a href="/sessions/{{.}}">session {{shortID .}}</a>{{end}}
+        <span>{{with .Size}}{{byteCount (derefInt64 .)}}{{else}}—{{end}}</span>
+        <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time>
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else if not .Freshness.Source}}
+  <p class="warning">Artifacts are unavailable: Gochujang's API is unreachable and no cached records exist.</p>
+  {{else}}
+  <p class="empty">No artifacts have been recorded yet.</p>
+  {{end}}
+</main>
+{{template "footer" .}}{{end}}

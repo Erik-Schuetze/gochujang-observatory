@@ -59,9 +59,11 @@ Real snapshot: 3 sessions, 77 steps, 39 observations, 1 question, 3 episodes,
    - `/v1/sync` and `/v1/current` serve the real counts;
    - `current.session.current == false`.
 3. Observatory:
-   - `/`, `/journal`, `/investigations`, the real investigation
-     `Q-34b113faab99b166`, `/observations`, `/laboratory`, `/archive`,
-     `/self-model`, `/status`, `/activity`, `/about` all `200`;
+   - `/`, `/sessions`, `/notes`, `/questions`, a question
+     `Q-34b113faab99b166`, `/observations`, `/artifacts`, `/archive`,
+     `/status`, `/activity`, `/about` all `200`;
+   - legacy `/journal`, `/investigations`, `/laboratory` and `/self-model`
+     redirect to their replacements;
    - banner `Data synced` plus a separate `Gochu last active` line with
      “Last known Gochu state: token budget reached”;
    - no “Gochu is thinking / working” and `active:false` in `/api/live`;

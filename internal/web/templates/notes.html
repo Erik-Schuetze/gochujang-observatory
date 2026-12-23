@@ -1,0 +1,26 @@
+{{define "notes"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Notes</p>
+    <h1>Notes</h1>
+    <p class="lede">Gochu's own working text, recorded by the harness as it was written.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  {{if .Notes}}
+  <ol class="record-list">
+    {{range .Notes}}
+    <li>
+      <p class="entry-kicker">Model-authored · <time datetime="{{.Note.CreatedAt}}">{{dateTime .Note.CreatedAt}}</time>{{with .Note.SessionID}} · session <a href="/sessions/{{.}}">{{shortID .}}</a>{{end}}</p>
+      <h2 class="notebook-title"><a href="/notes/{{.Note.ID}}">{{default .Title "Untitled note"}}</a></h2>
+      {{with .Excerpt}}<p>{{.}}</p>{{end}}
+    </li>
+    {{end}}
+  </ol>
+  {{else if not .Freshness.Source}}
+  <p class="warning">Notes are unavailable: Gochujang's API is unreachable and no cached records exist.</p>
+  {{else}}
+  <p class="empty">No notes have been recorded yet.</p>
+  {{end}}
+</main>
+{{template "footer" .}}{{end}}

@@ -49,10 +49,12 @@ type Base struct {
 
 func newBase(path, title, description, version, commit, assetVer string) Base {
 	nav := []NavItem{
-		{Label: "Journal", Href: "/journal"},
-		{Label: "Investigations", Href: "/investigations"},
-		{Label: "Workshop", Href: "/laboratory"},
-		{Label: "Archive", Href: "/archive"},
+		{Label: "Sessions", Href: "/sessions"},
+		{Label: "Notes", Href: "/notes"},
+		{Label: "Questions", Href: "/questions"},
+		{Label: "Artifacts", Href: "/artifacts"},
+		{Label: "Observations", Href: "/observations"},
+		{Label: "Activity", Href: "/activity"},
 	}
 	for i := range nav {
 		nav[i].Active = path == nav[i].Href || strings.HasPrefix(path, nav[i].Href+"/")

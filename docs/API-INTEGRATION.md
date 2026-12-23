@@ -90,22 +90,20 @@ is marked partially decoded rather than dropped.
 
 | Page/surface | API endpoints |
 |---|---|
-| Home | `/v1/current`; fallback `/v1/status`, `/v1/health`, `/v1/sync` |
-| Journal | `/v1/sessions?provenance=real`, `/v1/episodes`, `/v1/notes`, `/v1/questions`, `/v1/observations`, optional `/v1/activity` |
-| Session | `/v1/sessions/{id}`, filtered episodes/notes/questions/observations/activity |
+| Home | `/v1/current`, `/v1/health`, `/v1/sessions`, `/v1/artifacts`, `/v1/notes`, `/v1/questions`, `/v1/observations` |
+| Sessions | `/v1/sessions` |
+| Session | `/v1/sessions/{id}`, filtered episodes/artifacts/observations/activity |
+| Notes | `/v1/notes`, `/v1/notes/{id}` |
+| Questions | `/v1/questions`, `/v1/questions/{id}` |
+| Artifacts | `/v1/artifacts`, `/v1/artifacts/{id}`, `/v1/artifacts/{id}/content` |
+| Observations | `/v1/observations`, `/v1/observations/{id}`, `/v1/sessions` |
 | Activity | `/v1/activity`, `/v1/steps/{id}` |
-| Investigations | `/v1/threads`, `/v1/questions`, `/v1/sessions` (provenance map) |
-| Investigation | `/v1/questions/{id}/thread`, notes/episodes for its session, synthetic probes |
-| Field notes | `/v1/observations`, `/v1/sessions` |
-| Workshop | `/v1/experiments`, `/v1/experiment-runs`, `/v1/artifacts`, `/v1/predictions`, `/v1/activity?kind=python_run`, `/v1/steps/{id}` |
-| Experiment | `/v1/experiments/{id}`, runs, artifacts by manifest |
-| Artifact | `/v1/artifacts/{id}`, `/v1/artifacts/{id}/content` |
-| Archive | `/v1/memory`, `/v1/memory/search`, `/v1/skills`, `/v1/retrieval-log`, list endpoints |
-| Self-model | `/v1/self-model`, `/v1/metrics` |
+| Search | `/v1/memory/search` |
 | Status | `/v1/health`, `/v1/status`, `/v1/metrics`, `/v1/capabilities`, `/v1/sync` |
 
-Home intentionally uses `/v1/current` as the single aggregation rather than
-fanning out into every list.
+Home reads recent records directly from the list endpoints alongside live
+current/health state. Question pages use `/v1/questions/{id}` directly and do
+not fan out into thread, theory, prediction or experiment data.
 
 ## Provenance and trust
 
@@ -142,13 +140,11 @@ applies.
 | sessions/activity | 30s | 24h |
 | steps/{id} | 5m | 7d |
 | observations | 30s list / 5m item | 24h |
-| questions/threads | 60s / 30s | 24h |
-| theories/predictions/revisions/surprises | 60s | 24h |
-| experiments/runs | 60s | 24h |
+| questions | 60s / 30s | 24h |
 | episodes/notes | 60s / 5m | 24h |
 | artifacts metadata | 60s | 24h |
-| memory/search | 60s / no cache | 24h / — |
-| self-model/capabilities | 5m | 24h |
+| memory/search | no cache | — |
+| capabilities | 5m | 24h |
 
 State transitions per page:
 
@@ -172,7 +168,7 @@ Status page distinguishes database unavailability from API unreachability.
 
 ## Artifact proxy
 
-The browser never calls the API directly. `/laboratory/artifacts/{id}/content`
+The browser never calls the API directly. `/artifacts/{id}/content`
 validates the ID, calls `/v1/artifacts/{id}/content`, and:
 
 - forwards `If-None-Match`, preserves `ETag`/`Last-Modified`, returns 304 with no

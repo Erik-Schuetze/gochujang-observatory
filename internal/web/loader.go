@@ -149,13 +149,6 @@ func (s *Server) loadObservation(ctx context.Context, id string) (gochujang.Obse
 	})
 }
 
-func (s *Server) loadSources(ctx context.Context, q gochujang.SourceQuery) (gochujang.SourceBreakdown, cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, listKey("sources", q.Values()), specList, func(ctx context.Context) (gochujang.SourceBreakdown, string, error) {
-		v, err := s.client.Sources(ctx, q)
-		return v, v.GeneratedAt, err
-	})
-}
-
 func (s *Server) loadQuestions(ctx context.Context, q gochujang.QuestionQuery) (gochujang.Page[gochujang.Question], cache.Meta, error) {
 	return cache.Fetch(ctx, s.store, listKey("questions", q.Values()), specList, func(ctx context.Context) (gochujang.Page[gochujang.Question], string, error) {
 		v, err := s.client.Questions(ctx, q)
@@ -166,83 +159,6 @@ func (s *Server) loadQuestions(ctx context.Context, q gochujang.QuestionQuery) (
 func (s *Server) loadQuestion(ctx context.Context, id string) (gochujang.Question, cache.Meta, error) {
 	return cache.Fetch(ctx, s.store, itemKey("questions", id), specItem, func(ctx context.Context) (gochujang.Question, string, error) {
 		v, err := s.client.Question(ctx, id)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadThread(ctx context.Context, id string) (gochujang.Thread, cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, itemKey("threads", id), specList, func(ctx context.Context) (gochujang.Thread, string, error) {
-		v, err := s.client.Thread(ctx, id)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadThreads(ctx context.Context, o gochujang.ListOptions) (gochujang.Page[gochujang.ThreadSummary], cache.Meta, error) {
-	q := url.Values{}
-	if o.Limit > 0 {
-		q.Set("limit", fmt.Sprint(o.Limit))
-	}
-	if o.Offset > 0 {
-		q.Set("offset", fmt.Sprint(o.Offset))
-	}
-	return cache.Fetch(ctx, s.store, listKey("threads", q), specList, func(ctx context.Context) (gochujang.Page[gochujang.ThreadSummary], string, error) {
-		v, err := s.client.Threads(ctx, o)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadTheories(ctx context.Context, q gochujang.TheoryQuery) (gochujang.Page[gochujang.Theory], cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, listKey("theories", q.Values()), specList, func(ctx context.Context) (gochujang.Page[gochujang.Theory], string, error) {
-		v, err := s.client.Theories(ctx, q)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadTheory(ctx context.Context, id string) (gochujang.Theory, cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, itemKey("theories", id), specItem, func(ctx context.Context) (gochujang.Theory, string, error) {
-		v, err := s.client.Theory(ctx, id)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadPredictions(ctx context.Context, q gochujang.PredictionQuery) (gochujang.Page[gochujang.Prediction], cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, listKey("predictions", q.Values()), specList, func(ctx context.Context) (gochujang.Page[gochujang.Prediction], string, error) {
-		v, err := s.client.Predictions(ctx, q)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadRevisions(ctx context.Context, q gochujang.RevisionQuery) (gochujang.Page[gochujang.Revision], cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, listKey("revisions", q.Values()), specList, func(ctx context.Context) (gochujang.Page[gochujang.Revision], string, error) {
-		v, err := s.client.Revisions(ctx, q)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadSurprises(ctx context.Context, q gochujang.SurpriseQuery) (gochujang.Page[gochujang.Surprise], cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, listKey("surprises", q.Values()), specList, func(ctx context.Context) (gochujang.Page[gochujang.Surprise], string, error) {
-		v, err := s.client.Surprises(ctx, q)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadExperiments(ctx context.Context, q gochujang.ExperimentQuery) (gochujang.Page[gochujang.Experiment], cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, listKey("experiments", q.Values()), specList, func(ctx context.Context) (gochujang.Page[gochujang.Experiment], string, error) {
-		v, err := s.client.Experiments(ctx, q)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadExperiment(ctx context.Context, id string) (gochujang.Experiment, cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, itemKey("experiments", id), specItem, func(ctx context.Context) (gochujang.Experiment, string, error) {
-		v, err := s.client.Experiment(ctx, id)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadRuns(ctx context.Context, q gochujang.RunQuery) (gochujang.Page[gochujang.ExperimentRun], cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, listKey("experiment-runs", q.Values()), specList, func(ctx context.Context) (gochujang.Page[gochujang.ExperimentRun], string, error) {
-		v, err := s.client.ExperimentRuns(ctx, q)
 		return v, v.GeneratedAt, err
 	})
 }
@@ -289,38 +205,10 @@ func (s *Server) loadArtifact(ctx context.Context, id string) (gochujang.Artifac
 	})
 }
 
-func (s *Server) loadMemory(ctx context.Context) (gochujang.Memory, cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, "memory", specItem, func(ctx context.Context) (gochujang.Memory, string, error) {
-		v, err := s.client.Memory(ctx)
-		return v, v.GeneratedAt, err
-	})
-}
-
 func (s *Server) loadMemorySearch(ctx context.Context, query string, kinds []string, limit int) (gochujang.MemorySearch, cache.Meta, error) {
 	key := fmt.Sprintf("memory/search?q=%s&kinds=%s&limit=%d", url.QueryEscape(query), url.QueryEscape(fmt.Sprint(kinds)), limit)
 	return cache.Fetch(ctx, s.store, key, specNoCache, func(ctx context.Context) (gochujang.MemorySearch, string, error) {
 		v, err := s.client.MemorySearch(ctx, query, kinds, limit)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadSkills(ctx context.Context) (gochujang.Skills, cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, "skills", specItem, func(ctx context.Context) (gochujang.Skills, string, error) {
-		v, err := s.client.Skills(ctx)
-		return v, "", err
-	})
-}
-
-func (s *Server) loadSelfModel(ctx context.Context) (gochujang.SelfModel, cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, "self-model", specLong, func(ctx context.Context) (gochujang.SelfModel, string, error) {
-		v, err := s.client.SelfModel(ctx)
-		return v, v.GeneratedAt, err
-	})
-}
-
-func (s *Server) loadRetrieval(ctx context.Context, q gochujang.RetrievalQuery) (gochujang.Page[gochujang.RetrievalEntry], cache.Meta, error) {
-	return cache.Fetch(ctx, s.store, listKey("retrieval-log", q.Values()), specItem, func(ctx context.Context) (gochujang.Page[gochujang.RetrievalEntry], string, error) {
-		v, err := s.client.RetrievalLog(ctx, q)
 		return v, v.GeneratedAt, err
 	})
 }

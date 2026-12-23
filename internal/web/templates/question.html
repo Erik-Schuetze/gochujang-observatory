@@ -1,0 +1,93 @@
+{{define "question"}}{{template "head" .}}{{template "masthead" .}}
+{{$q := .Question}}
+<main id="main" class="wrap record-page question-page">
+  <header class="page-head">
+    <p class="eyebrow">Question · {{.KindLabel}}</p>
+    <h1>{{$q.Text}}</h1>
+    <p class="lede">
+      Recorded status: <strong>{{.StatusLabel}}</strong>
+      · opened <time datetime="{{$q.CreatedAt}}">{{dateTime $q.CreatedAt}}</time>
+      {{with .Session}} · origin session <a href="/sessions/{{.ID}}">{{shortID .ID}}</a>{{end}}
+    </p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  {{if .Mock}}
+  <p class="calibration-note"><span class="entry-type">Mock session</span> This question was recorded while the harness ran a plumbing test.</p>
+  {{end}}
+
+  <div class="record-grid">
+    <div>
+      {{if or $q.Scope $q.MeasurableOutcome $q.Falsification $q.RequiredEvidence $q.EstimatedCost $q.MissionLink}}
+      <section class="section">
+        <div class="section-head"><h2>Question record</h2><span class="count">model-authored</span></div>
+        <dl class="question-record">
+          {{with $q.Scope}}<div><dt>Scope</dt><dd>{{.}}</dd></div>{{end}}
+          {{with $q.MeasurableOutcome}}<div><dt>Measurable outcome</dt><dd>{{.}}</dd></div>{{end}}
+          {{with $q.Falsification}}<div><dt>Falsification condition</dt><dd>{{.}}</dd></div>{{end}}
+          {{with $q.RequiredEvidence}}<div><dt>Required evidence</dt><dd>{{.}}</dd></div>{{end}}
+          {{with $q.EstimatedCost}}<div><dt>Estimated cost</dt><dd>{{num (derefFloat .)}}</dd></div>{{end}}
+          {{with $q.MissionLink}}<div><dt>Mission link</dt><dd class="mono">{{.}}</dd></div>{{end}}
+        </dl>
+      </section>
+      {{end}}
+
+      {{if .Conclusions}}
+      <section class="section">
+        <div class="section-head"><h2>Recorded conclusions</h2><span class="count">{{len .Conclusions}}</span></div>
+        {{range .Conclusions}}
+        <article class="record-note">
+          <p class="entry-kicker">Model-authored conclusion{{with .ToStatus}} · status recorded as {{.}}{{end}} · <time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time></p>
+          {{if .Text}}<p class="record-conclusion">{{.}}</p>{{else}}<p class="quiet-empty">A conclusion event was recorded without retained note text.</p>{{end}}
+          {{with jsonPairs .Evidence}}<details class="inline-details"><summary>Recorded evidence</summary>{{template "jsonpairs" .}}</details>{{end}}
+        </article>
+        {{end}}
+      </section>
+      {{end}}
+
+      {{if .Events}}
+      <section class="section">
+        <div class="section-head"><h2>Status history</h2><span class="count">harness-recorded</span></div>
+        <ol class="timeline">
+          {{range .Events}}
+          <li class="timeline-item">
+            <p class="entry-kicker">
+              <span class="entry-type">Harness-recorded lifecycle</span>
+              <span>{{.Event}}</span>
+              {{if .HasTransition}}<span class="timeline-transition">{{default .FromStatus "unrecorded"}} → {{default .ToStatus "unrecorded"}}</span>{{end}}
+              {{with .CreatedAt}}<time datetime="{{.}}">{{dateTime .}}</time>{{end}}
+            </p>
+            {{with .Note}}<p class="timeline-note"><span class="entry-outcome-label">Recorded note</span> {{.}}</p>{{end}}
+            {{with jsonPairs .Evidence}}<details class="inline-details"><summary>Recorded evidence</summary>{{template "jsonpairs" .}}</details>{{end}}
+          </li>
+          {{end}}
+        </ol>
+      </section>
+      {{end}}
+
+      <section class="section">
+        <div class="section-head"><h2>Origin evidence</h2><span class="count">{{plural (len .OriginIDs) "cited observation" "cited observations"}}</span></div>
+        {{if .OriginIDs}}
+        <ul class="plain-list">
+          {{range .OriginIDs}}<li><a class="mono" href="/observations/{{.}}">{{shortID .}}</a></li>{{end}}
+        </ul>
+        {{else}}
+        <p class="empty">No origin observations are recorded for this question.</p>
+        {{end}}
+      </section>
+    </div>
+
+    <aside class="record-rail">
+      <p class="eyebrow">Question ledger</p>
+      <dl class="ledger">
+        <div><dt>Status</dt><dd>{{.StatusLabel}}</dd></div>
+        <div><dt>Kind</dt><dd>{{.KindLabel}}</dd></div>
+        {{with $q.ParentID}}<div><dt>Parent question</dt><dd><a href="/questions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        <div><dt>Origin evidence</dt><dd>{{len .OriginIDs}}</dd></div>
+        <div><dt>Opened</dt><dd><time datetime="{{$q.CreatedAt}}">{{dateShort $q.CreatedAt}}</time></dd></div>
+      </dl>
+      <p class="rail-note">Question text is model-authored; status history and cited observation links are harness records.</p>
+    </aside>
+  </div>
+</main>
+{{template "footer" .}}{{end}}

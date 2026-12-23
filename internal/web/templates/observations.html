@@ -3,12 +3,12 @@
 <main id="main" class="wrap field-notes">
   <header class="page-head">
     <p class="eyebrow">Observations</p>
-    <h1>Field notes</h1>
+    <h1>Observations</h1>
     <p class="lede">Recorded observations by world and trust. Each entry keeps its parameters and whatever source provenance the harness recorded.</p>
     {{template "freshness" .Freshness}}
   </header>
 
-  <section class="obs-index" aria-label="Filter field notes">
+  <section class="obs-index" aria-label="Filter observations">
     <nav class="obs-chips" aria-label="World">
       <span class="obs-chip-label">World</span>
       <a class="obs-chip{{if not .Filter.World}} obs-chip-on{{end}}" href="/observations">All <span class="obs-chip-count">{{.AllCount}}</span></a>
@@ -114,7 +114,7 @@
     {{if .HasMore}}<a href="/observations?world={{queryEscape .Filter.World}}&trust={{queryEscape .Filter.Trust}}&session_id={{queryEscape .Filter.Session}}&action={{queryEscape .Filter.Action}}&offset={{.NextOffset}}">Older →</a>{{else}}<span></span>{{end}}
   </nav>
   {{else if not .Freshness.Source}}
-  <p class="quiet-empty">Field notes are unavailable right now. Cached observations will appear here when they exist.</p>
+  <p class="quiet-empty">Observations are unavailable right now. Cached observations will appear here when they exist.</p>
   {{else if or .Filter.World .Filter.Trust .Filter.Session .Filter.Action}}
   <p class="quiet-empty">No observations match these filters.</p>
   {{else}}

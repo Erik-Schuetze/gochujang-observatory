@@ -137,49 +137,6 @@ func TestReplicaOpsNeverActive(t *testing.T) {
 	}
 }
 
-func TestHomeExhibitionExcludesPlumbingAndBookkeeping(t *testing.T) {
-	realSession := "S-1111111111111111"
-	mockSession := "S-2222222222222222"
-	sessions := map[string]gochujang.Session{
-		realSession: {ID: realSession, Provenance: "real"},
-		mockSession: {ID: mockSession, Provenance: "mock"},
-	}
-	episodes := []gochujang.Episode{
-		{ID: "EP-real", SessionID: &realSession, Title: "Closed a question", Outcome: ended("Resolved."), Tags: []string{"synthetic"}},
-		{ID: "EP-mock", SessionID: &mockSession, Title: "Mock loop", Outcome: ended("plumbing-validated"), Tags: []string{"mock", "harness-test"}},
-		{ID: "EP-harness", SessionID: &realSession, Title: "Session without accepted checkpoint", Outcome: ended("incomplete"), Tags: []string{"harness-generated", "no-checkpoint"}},
-	}
-	exhibition := homeExhibition(episodes, nil, sessions)
-	if len(exhibition) != 1 || exhibition[0].ID != "EP-real" {
-		t.Fatalf("exhibition=%+v", exhibition)
-	}
-
-	notes := []gochujang.Note{
-		{ID: "N-real", SessionID: &realSession, CreatedAt: "2026-12-03T20:00:00+00:00", Text: "A research note."},
-		{ID: "N-mock", SessionID: &mockSession, CreatedAt: "2026-12-03T20:01:00+00:00", Text: "A plumbing note."},
-	}
-	notebook := homeNotebook(episodes, notes, nil, sessions, exhibition)
-	if len(notebook) != 1 || notebook[0].ID != "N-real" {
-		t.Fatalf("notebook=%+v", notebook)
-	}
-}
-
-func TestProbePoints(t *testing.T) {
-	mk := func(id, sid string, x, y, y1, y2 float64) gochujang.Observation {
-		p, _ := json.Marshal(map[string]float64{"x": x, "y": y})
-		f, _ := json.Marshal(map[string]float64{"y1": y1, "y2": y2})
-		s := sid
-		return gochujang.Observation{ID: id, SessionID: &s, World: "synthetic", Action: "probe", Params: p, Features: f}
-	}
-	points, series := probePoints([]gochujang.Observation{
-		mk("OBS-0000000000000001", "S-1111111111111111", 0, 0, 0.1, 0.2),
-		mk("OBS-0000000000000002", "S-1111111111111111", 1, 0, 1.1, 0.4),
-	})
-	if len(points) != 2 || len(series) != 1 || series[0].Class != "probe-dot-a" {
-		t.Fatalf("points=%d series=%+v", len(points), series)
-	}
-}
-
 func TestObservationSchemaV2AndLegacy(t *testing.T) {
 	v2 := `{"object":"observation","id":"OBS-0000000000000001","world":"web","action":"search","content":"Title: Example",
 		"requested_url":"https://example.org/start","final_url":"https://example.org/final","retrieved_at":"2026-12-03T17:00:00+00:00",
@@ -235,52 +192,6 @@ func TestObservationViewSafeSourceLinks(t *testing.T) {
 	}
 }
 
-func TestLifecycleAndConclusionViews(t *testing.T) {
-	open := "open"
-	concluded := "concluded"
-	note := "residual stayed below threshold"
-	thread := gochujang.Thread{
-		Question: gochujang.Question{ID: "Q-1111111111111111", Status: "open"},
-		Events: []gochujang.QuestionEvent{
-			{ID: "QEV-0000000000000001", Event: "conclude", FromStatus: &open, ToStatus: concluded, Note: &note, CreatedAt: "2026-12-03T17:00:00+00:00"},
-			{ID: "QEV-0000000000000002", Event: "reopen", FromStatus: &concluded, ToStatus: open, CreatedAt: "2026-12-03T18:00:00+00:00"},
-		},
-		Conclusions: []gochujang.QuestionEvent{
-			{ID: "QEV-0000000000000001", Event: "conclude", ToStatus: concluded, Note: &note},
-		},
-	}
-	timeline := lifecycleEvents(thread)
-	if len(timeline) != 2 || timeline[0].EventLabel != "conclude" || timeline[1].EventLabel != "reopen" || !timeline[0].HasTransition {
-		t.Fatalf("timeline=%+v", timeline)
-	}
-	conclusions := conclusionEvents(thread)
-	if len(conclusions) != 1 || conclusions[0].Text != note {
-		t.Fatalf("conclusions=%+v", conclusions)
-	}
-	if msg := conclusionStatusNote(thread.Question, &conclusions[0]); !strings.Contains(msg, "still says open") {
-		t.Fatalf("status note did not keep canonical status authoritative: %q", msg)
-	}
-}
-
-func TestSharedPredictionViewResolutionProvenance(t *testing.T) {
-	kind := "observation"
-	id := "OBS-0000000000000001"
-	session := "S-1111111111111111"
-	note := "resolved against the cited draw"
-	p := gochujang.Prediction{
-		ID: "PRED-0000000000000001", Resolved: true, ResolvedByKind: &kind, ResolvedByID: &id,
-		ResolvedSessionID: &session, ResolutionNote: &note, ExperimentIDs: []string{"EXP-0000000000000001"},
-	}
-	v := newPredictionView(p)
-	if !v.Resolved || v.ResolvedByHref != "/observations/"+id || v.ResolvedSessionHref != "/sessions/"+session || !v.Preregistered || v.ResolutionNote != note {
-		t.Fatalf("prediction view=%+v", v)
-	}
-	unresolved := newPredictionView(gochujang.Prediction{ID: "PRED-0000000000000002", ResolutionNote: &note})
-	if unresolved.Resolved || unresolved.Resolution != "unresolved" || unresolved.ResolutionNote != "" {
-		t.Fatalf("unresolved prose was treated as resolution: %+v", unresolved)
-	}
-}
-
 func TestArtifactViewRecordedProvenance(t *testing.T) {
 	ct, source := "application/json", "experiment_output"
 	step := int64(42)
@@ -330,43 +241,6 @@ func TestTextHelpers(t *testing.T) {
 	}
 }
 
-func TestInvestigationLifecycleTemplate(t *testing.T) {
-	u, _ := url.Parse("http://127.0.0.1:1/v1")
-	client, err := gochujang.New(gochujang.Options{BaseURL: u, Timeout: time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	store := cache.New(t.TempDir(), log)
-	srv, err := New(config.Config{Version: "test", Commit: "abc", PublicURL: "http://localhost:8090", Addr: ":0", StartedAt: time.Now()}, client, store, log)
-	if err != nil {
-		t.Fatalf("template parse: %v", err)
-	}
-	q := gochujang.Question{ID: "Q-1111111111111111", Text: "A recorded question", Status: "open"}
-	latest := &ConclusionEventView{ID: "QEV-0000000000000001", Text: "The recorded conclusion.", ToStatus: "concluded", CreatedAt: "2026-12-03T17:00:00+00:00"}
-	page := InvestigationPage{
-		Base:                 newBase("/investigations/Q-1111111111111111", "test", "desc", "test", "abc", "test"),
-		Thread:               gochujang.Thread{Question: q},
-		Question:             q,
-		StatusLabel:          "open",
-		Timeline:             []LifecycleEventView{{ID: "QEV-0000000000000001", EventLabel: "conclude", FromStatus: "open", ToStatus: "concluded", HasTransition: true, Note: "A recorded note.", CreatedAt: "2026-12-03T17:00:00+00:00"}},
-		HasTimeline:          true,
-		LatestConclusion:     latest,
-		EarlierConclusions:   []ConclusionEventView{{ID: "QEV-0000000000000002", Text: "An earlier conclusion."}},
-		ConclusionStatusNote: conclusionStatusNote(q, latest),
-	}
-	var buf bytes.Buffer
-	if err := srv.templates.ExecuteTemplate(&buf, "investigation", page); err != nil {
-		t.Fatalf("render investigation: %v", err)
-	}
-	out := buf.String()
-	for _, want := range []string{"Latest recorded conclusion", "Model-authored conclusion", "Status history", "Harness-recorded lifecycle", "Earlier recorded conclusions", "still says open"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("missing %q in lifecycle render", want)
-		}
-	}
-}
-
 func TestTemplatesParseAndHomeRendersEmpty(t *testing.T) {
 	u, _ := url.Parse("http://127.0.0.1:1/v1")
 	client, err := gochujang.New(gochujang.Options{BaseURL: u, Timeout: time.Second})
@@ -384,7 +258,63 @@ func TestTemplatesParseAndHomeRendersEmpty(t *testing.T) {
 	if err := srv.templates.ExecuteTemplate(&buf, "home", HomePage{Base: base}); err != nil {
 		t.Fatalf("render home: %v", err)
 	}
-	if !strings.Contains(buf.String(), "No open investigations yet.") {
+	if !strings.Contains(buf.String(), "No open questions yet.") {
 		t.Fatalf("empty home did not render honestly: %s", buf.String()[:200])
+	}
+}
+
+func TestHomeRendersFreeModeFixtureData(t *testing.T) {
+	srv := testServer(t)
+	mode := "free"
+	sessions := []gochujang.Session{
+		{ID: "S-1111111111111111", Mode: &mode, Status: "finished", Provenance: "real", StartedAt: "2026-12-23T18:00:00+00:00"},
+		{ID: "S-2222222222222222", Mode: &mode, Status: "running", Provenance: "mock", StartedAt: "2026-12-23T19:00:00+00:00"},
+	}
+	artifacts := []gochujang.Artifact{
+		{ID: "ART-1111111111111111", Name: "plot.png", Kind: "file", CreatedAt: "2026-12-23T18:30:00+00:00"},
+	}
+	notes := []gochujang.Note{
+		{ID: "N-1111111111111111", CreatedAt: "2026-12-23T18:40:00+00:00", Text: "First line of note\nBody of note."},
+	}
+	questions := []gochujang.Question{
+		{ID: "Q-1111111111111111", Text: "An open free-mode question", Status: "open", Kind: "exploratory", CreatedAt: "2026-12-23T18:20:00+00:00"},
+		{ID: "Q-2222222222222222", Text: "A resolved question", Status: "resolved", Kind: "formal", CreatedAt: "2026-12-23T18:10:00+00:00"},
+	}
+	observations := []gochujang.Observation{
+		{ID: "OBS-1111111111111111", World: "local", Content: "A local measurement", CreatedAt: "2026-12-23T18:50:00+00:00"},
+	}
+	page := HomePage{
+		Base:         newBase("/", "test", "desc", "test", "abc", "test"),
+		Sessions:     homeSessions(sessions),
+		Artifacts:    homeArtifacts(artifacts),
+		Notes:        homeNotes(notes),
+		Questions:    homeOpenQuestions(questions),
+		Observations: homeObservations(observations),
+	}
+	if len(page.Sessions) != 2 || page.Sessions[0].Session.ID != "S-2222222222222222" {
+		t.Fatalf("sessions=%+v", page.Sessions)
+	}
+	if len(page.Questions) != 1 || page.Questions[0].Question.ID != "Q-1111111111111111" {
+		t.Fatalf("open questions=%+v", page.Questions)
+	}
+	var buf bytes.Buffer
+	if err := srv.templates.ExecuteTemplate(&buf, "home", page); err != nil {
+		t.Fatalf("render home: %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{
+		"Gochu is a freerange AI Agent",
+		"/sessions/S-2222222222222222",
+		"plot.png",
+		"First line of note",
+		"An open free-mode question",
+		"A local measurement",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("home fixture missing %q", want)
+		}
+	}
+	if strings.Contains(out, "A resolved question") {
+		t.Fatal("home rendered a non-open question in open questions")
 	}
 }

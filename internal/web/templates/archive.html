@@ -1,14 +1,14 @@
 {{define "archive"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap archive">
   <header class="page-head">
-    <p class="eyebrow">Archive</p>
-    <h1>Archive</h1>
-    <p class="lede">Search the complete record and browse raw sessions, observations, calibration measurements and retrieval history.</p>
+    <p class="eyebrow">Search</p>
+    <h1>Search</h1>
+    <p class="lede">Search Gochu's notes, observations, questions and episodes.</p>
     {{template "freshness" .Freshness}}
   </header>
 
   <form class="search-form" method="get" action="/archive" role="search">
-    <label class="sr-only" for="q">Search the archive</label>
+    <label class="sr-only" for="q">Search the record</label>
     <input id="q" name="q" value="{{.Query}}" placeholder="Search recorded text…" autocomplete="off">
     <label class="sr-only" for="kinds">Kinds</label>
     <select id="kinds" name="kinds">
@@ -17,7 +17,6 @@
       <option value="observations"{{if eq .Kinds "observations"}} selected{{end}}>Observations</option>
       <option value="questions"{{if eq .Kinds "questions"}} selected{{end}}>Questions</option>
       <option value="episodes"{{if eq .Kinds "episodes"}} selected{{end}}>Episodes</option>
-      <option value="theories"{{if eq .Kinds "theories"}} selected{{end}}>Theories</option>
     </select>
     <button type="submit">Search</button>
   </form>
@@ -41,179 +40,18 @@
     <p class="quiet-empty">No records match “{{.Query}}”.</p>
     {{end}}
   </section>
-  {{else}}
-  <section class="archive-stats" aria-label="Archive size">
-    {{range .Stats}}
-    <a class="archive-stat" href="{{.Href}}"><span class="archive-stat-count">{{.Count}}</span><span class="archive-stat-label">{{.Label}}</span></a>
-    {{end}}
-  </section>
-
-  {{with .Sources}}
-  <section class="section archive-sources">
-    <div class="section-head"><h2>Source activity</h2><span class="count">{{.ObservationCount}} observations</span></div>
-    <p class="section-note">Derived from recorded observation provenance. Frequency reflects fetch activity, not editorial importance.{{with $.SourcesScope}} Scope: {{.}}.{{end}}</p>
-    <div class="archive-source-grid">
-      <div>
-        <p class="eyebrow">Domains</p>
-        {{if .Domains}}<ul class="plain-list">{{range .Domains}}<li><span class="mono">{{.Label}}</span> <span class="count">{{.Count}}</span></li>{{end}}</ul>{{else}}<p class="quiet-empty">No domains recorded.</p>{{end}}
-      </div>
-      <div>
-        <p class="eyebrow">Search engines</p>
-        {{if .Engines}}<ul class="plain-list">{{range .Engines}}<li><span>{{.Label}}</span> <span class="count">{{.Count}}</span></li>{{end}}</ul>{{else}}<p class="quiet-empty">No engines recorded.</p>{{end}}
-      </div>
-      <div>
-        <p class="eyebrow">Recorded sources</p>
-        {{if .Sources}}<ul class="plain-list">{{range .Sources}}<li><span class="mono">{{.Label}}</span> <span class="count">{{.Count}}</span></li>{{end}}</ul>{{else}}<p class="quiet-empty">No sources recorded.</p>{{end}}
-      </div>
-    </div>
-    <dl class="meta-ledger">
-      <div><dt>Cache hits</dt><dd>{{.CacheHits}}</dd></div>
-      <div><dt>PDF documents</dt><dd>{{.PDFDocuments}}</dd></div>
-      <div><dt>Observations counted</dt><dd>{{.ObservationCount}}</dd></div>
-    </dl>
-  </section>
   {{end}}
 
-  {{if or .ArchivedExperiments .ArchivedArtifacts}}
-  <section class="section" id="archived-workshop-records">
-    <div class="section-head"><h2>Archived workshop records</h2><span class="count">{{add (len .ArchivedExperiments) (len .ArchivedArtifacts)}}</span></div>
-    <p class="section-note">Experiments and artifacts recorded in mock or calibration sessions. They are kept here as raw record and are not promoted to the workshop index.</p>
-    {{if .ArchivedExperiments}}
-    <h3 class="subhead">Experiments</h3>
-    <ul class="record-list">
-      {{range .ArchivedExperiments}}
-      <li>
-        <p class="entry-kicker"><span class="entry-type">Mock or calibration session</span> {{kindLabel .Mode}} · {{status .Status}}{{with .CreatedAt}} · <time datetime="{{.}}">{{dateShort .}}</time>{{end}}</p>
-        <p><a href="/laboratory/experiments/{{.ID}}">{{.Title}}</a></p>
-      </li>
-      {{end}}
+  <section class="section">
+    <div class="section-head"><h2>Browse</h2></div>
+    <ul class="plain-list browse-links">
+      <li><a href="/sessions">Sessions</a></li>
+      <li><a href="/notes">Notes</a></li>
+      <li><a href="/questions">Questions</a></li>
+      <li><a href="/artifacts">Artifacts</a></li>
+      <li><a href="/observations">Observations</a></li>
+      <li><a href="/activity">Activity</a></li>
     </ul>
-    {{end}}
-    {{if .ArchivedArtifacts}}
-    <h3 class="subhead">Artifacts</h3>
-    <ul class="record-list">
-      {{range .ArchivedArtifacts}}
-      <li>
-        <p class="entry-kicker"><span class="entry-type">Mock or calibration session</span> {{humanize .Kind}}{{with .CreatedAt}} · <time datetime="{{.}}">{{dateShort .}}</time>{{end}}</p>
-        <p><a href="/laboratory/artifacts/{{.ID}}">{{.Name}}</a> <span class="small mono">{{default (deref .ContentType) (default .File.ContentType "file")}}</span>{{with .Source}} <span class="small">source {{.}}</span>{{end}}</p>
-      </li>
-      {{end}}
-    </ul>
-    {{end}}
   </section>
-  {{end}}
-
-  <section class="section">
-    <div class="section-head"><h2>Sessions</h2><span class="count">{{len .Sessions}}</span></div>
-    {{if .SessionGroups}}
-      {{range .SessionGroups}}
-      <details class="archive-group">
-        <summary><span class="archive-group-label">{{.Label}}</span><span class="count">{{len .Sessions}}</span></summary>
-        {{with .Hint}}<p class="small">{{.}}</p>{{end}}
-        <table class="data-table compact">
-          <thead><tr><th>Session</th><th>Started</th><th>Status</th><th>Provenance</th></tr></thead>
-          <tbody>
-            {{range .Sessions}}
-            <tr>
-              <td><a href="/sessions/{{.ID}}">{{sessionTitle .}}</a></td>
-              <td><time datetime="{{.StartedAt}}">{{dateShort .StartedAt}}</time></td>
-              <td>{{status .Status}}</td>
-              <td>{{provenance .Provenance}}</td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </details>
-      {{end}}
-    {{else}}
-    <p class="quiet-empty">No sessions are recorded.</p>
-    {{end}}
-  </section>
-
-  <section class="section" id="archive-observations">
-    <div class="section-head"><h2>Observations</h2><span class="count">{{len .Observations}}</span></div>
-    {{if .ObservationGroups}}
-      {{range .ObservationGroups}}
-      <details class="archive-group">
-        <summary><span class="archive-group-label">{{.Label}}</span><span class="count">{{len .Items}}</span></summary>
-        {{with .Hint}}<p class="small">{{.}}</p>{{end}}
-        <table class="data-table compact">
-          <thead><tr><th>Recorded</th><th>Observation</th><th>Action</th><th>Trust</th></tr></thead>
-          <tbody>
-            {{range .Items}}
-            <tr>
-              <td><time datetime="{{.Obs.CreatedAt}}">{{dateShort .Obs.CreatedAt}}</time></td>
-              <td><a href="/observations/{{.Obs.ID}}">{{.Headline}}</a>{{if .Mock}} <span class="tag">mock</span>{{end}}</td>
-              <td>{{default .Obs.Action "—"}}</td>
-              <td>{{trust .Obs.Trust}}</td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </details>
-      {{end}}
-    {{else}}
-    <p class="quiet-empty">No observations are recorded.</p>
-    {{end}}
-  </section>
-
-  <section class="section">
-    <details class="archive-group">
-      <summary><span class="archive-group-label">Recent notes</span><span class="count">{{len .Notes}}</span></summary>
-      {{if .Notes}}
-      <ul class="record-list">
-        {{range .Notes}}
-        <li>
-          <p class="entry-kicker">Model-authored · <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></p>
-          <p><a href="/notes/{{.ID}}">{{firstLine .Text}}</a></p>
-        </li>
-        {{end}}
-      </ul>
-      {{else}}
-      <p class="quiet-empty">No notes are recorded.</p>
-      {{end}}
-    </details>
-  </section>
-
-  <section class="section">
-    <details class="archive-group">
-      <summary><span class="archive-group-label">Memory retrieval log</span><span class="count">{{len .Retrieval}}</span></summary>
-      {{if .Retrieval}}
-      <table class="data-table compact">
-        <thead><tr><th>Query</th><th>Results</th><th>Used</th><th>Helped</th><th>Time</th></tr></thead>
-        <tbody>
-          {{range .Retrieval}}
-          <tr><td>{{.Query}}</td><td>{{len .ResultIDs}}</td><td>{{if .Used}}yes{{else}}no{{end}}</td><td>{{if .Helped}}yes{{else}}no{{end}}</td><td><time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></td></tr>
-          {{end}}
-        </tbody>
-      </table>
-      {{else}}
-      <p class="quiet-empty">No retrieval history is recorded.</p>
-      {{end}}
-    </details>
-  </section>
-
-  <details class="technical-details archive-technical">
-    <summary>Technical and operational records</summary>
-    {{with .Memory}}
-    <h3 class="subhead">Memory counts</h3>
-    <dl class="ledger">
-      {{range $k, $v := .Counts}}<div><dt>{{humanize $k}}</dt><dd>{{$v}}</dd></div>{{end}}
-      {{range $k, $v := .EvidenceBalance}}<div><dt>{{trust $k}}</dt><dd>{{$v}}</dd></div>{{end}}
-    </dl>
-    {{else}}
-    <p class="quiet-empty">Memory counts are unavailable.</p>
-    {{end}}
-
-    <h3 class="subhead">Reusable skills</h3>
-    {{if and .Skills .Skills.Available .Skills.Items}}
-    <ul class="plain-list">{{range .Skills.Items}}<li>{{.Name}} <span class="small">{{byteCount .Size}}</span></li>{{end}}</ul>
-    {{else}}
-    <p class="quiet-empty">No skills are registered.</p>
-    {{end}}
-
-    <p class="archive-raw-links"><a class="quiet-link" href="/activity">Raw step trace →</a> <a class="quiet-link" href="/status">Operational status →</a></p>
-  </details>
-  {{end}}
 </main>
 {{template "footer" .}}{{end}}

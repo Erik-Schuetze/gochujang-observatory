@@ -56,7 +56,7 @@ The accent is a signature, not a wash: it appears in the wordmark period, active
 - 1180px shell; 66ch reading measure; investigation dossiers use a main column + 260px metadata rail.
 - Sharp corners (0 radius). 1px rules; 2px accent rules for featured/active states.
 - Hard offset shadows are selective: probe/artifact plates get `4px 4px 0 var(--rule-strong)`; buttons and callouts do not carry decorative shadows. No blurred shadows, glass or gradients on content.
-- Graph paper is a 24px, 1px grid at low alpha, used only on Field Notes/Workshop surfaces where measurement belongs. Long-form pages sit on plain paper.
+- Graph paper is a 24px, 1px grid at low alpha, used only on observation and artifact surfaces where measurement belongs. Long-form pages sit on plain paper.
 - Masthead: wordmark left, mono nav, theme toggle. The nav is a single row with 44px tap targets on mobile; the wordmark and toggle share the first row.
 - Responsive: two-column grids collapse at 960px; the journal timeline becomes a single column at 760px; observation summaries stack; tables scroll horizontally; no horizontal overflow at 390px.
 
@@ -68,7 +68,7 @@ The accent is a signature, not a wash: it appears in the wordmark period, active
 - **Metadata ledger** — `dl` rows with mono labels and right-aligned values.
 - **Tags** — mono uppercase outline; no pills, no color-only meaning.
 - **Question plate** — large serif question, kicker, scope, origin, arrow link, calibration note.
-- **Dossier** — origin observations, hypothesis, predictions, experiments, session record, next recorded step, rail metadata.
+- **Question record** — question text, origin observations, status history, recorded conclusions, session ledger.
 - **Probe figure** — four small-multiple SVG panels (y₁/y₂ against x/y) from raw recorded draws; circles/squares for sessions; accessible `<title>`, `<desc>`, caption and data table in the field notes.
 - **Observation ledger** — `<details>` rows with parameters, features, source, hash, noise, held-out flag.
 - **Code/console** — sunken paper, mono, chroma classes; model text has a warning rule.
@@ -97,4 +97,4 @@ SaaS dashboard chrome, rounded card stacks, pill navigation, glassmorphism, glow
 
 ## Screenshots
 
-`scripts/screenshots.sh` captures desktop 1440× and mobile 390× in light/dark. The current set is under `screenshots/` (gitignored). Reviewed pages: Home, Journal, Investigation, Field Notes, Workshop, Status.
+`scripts/screenshots.sh` captures desktop 1440× and mobile 390× in light/dark. The current set is under `screenshots/` (gitignored). Reviewed pages: Home, Sessions, Notes, Questions, Observations, Artifacts, Status.

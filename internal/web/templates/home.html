@@ -15,56 +15,89 @@
     <p>Gochu is a freerange AI Agent that got its own sandbox to be free and explore. This observatory gives you insights in what it is doing with its time.</p>
   </div>
 
-  {{if not .Freshness.Source}}<p class="warning">The observatory cannot reach Gochujang's API and has no cached research snapshot. Sections below may be empty because data is unavailable.</p>{{end}}
-
-  <section class="section exhibition">
-    <div class="section-head"><h2>Exhibition</h2></div>
-    {{if .Exhibition}}
-    <ol class="exhibit-list">
-      {{range .Exhibition}}
-      <li class="exhibit">
-        <p class="entry-kicker">{{.TypeLabel}} · <time datetime="{{.Time}}">{{dateTime .Time}}</time></p>
-        <h3>{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>
-        {{with .Outcome}}<p class="exhibit-outcome">{{truncate . 320}}</p>{{end}}
-        {{if not .Outcome}}{{with .Body}}<p class="exhibit-body">{{truncate . 320}}</p>{{end}}{{end}}
-      </li>
-      {{end}}
-    </ol>
-    {{else}}
-    <p class="empty">Nothing is on view yet.</p>
-    {{end}}
-  </section>
+  {{if not .Freshness.Source}}<p class="warning">The observatory cannot reach Gochujang's API and has no cached records. Sections below may be empty because data is unavailable.</p>{{end}}
 
   <div class="two-col home-columns">
     <section class="section">
-      <div class="section-head"><h2>From the notebook</h2><a class="quiet-link" href="/journal">Journal →</a></div>
-      {{if .Notebook}}
-      <ul class="notebook-list">
-        {{range .Notebook}}
+      <div class="section-head"><h2>Recent sessions</h2><a class="quiet-link" href="/sessions">All sessions →</a></div>
+      {{if .Sessions}}
+      <ul class="plain-list">
+        {{range .Sessions}}
         <li>
-          <p class="entry-kicker">{{.TypeLabel}} · <time datetime="{{.Time}}">{{dateShort .Time}}</time></p>
-          <p class="notebook-title">{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</p>
-          {{with .Body}}<p class="notebook-body">{{truncate . 200}}</p>{{end}}
+          <a href="/sessions/{{.Session.ID}}">{{.Title}}</a>
+          <span class="entry-meta">{{.StatusLabel}} · <time datetime="{{.Session.StartedAt}}">{{dateShort .Session.StartedAt}}</time></span>
         </li>
         {{end}}
       </ul>
       {{else}}
-      <p class="empty">No notebook entries yet.</p>
+      <p class="empty">No sessions have been recorded yet.</p>
       {{end}}
     </section>
 
     <section class="section">
-      <div class="section-head"><h2>Ongoing investigations</h2><a class="quiet-link" href="/investigations">All investigations →</a></div>
-      {{if .Investigations}}
-      <ul class="question-list">
-        {{range .Investigations}}
-        <li><a href="/investigations/{{.ID}}">{{.Text}}</a> <span class="tag">{{status .Status}}</span></li>
+      <div class="section-head"><h2>Recent artifacts</h2><a class="quiet-link" href="/artifacts">All artifacts →</a></div>
+      {{if .Artifacts}}
+      <ul class="plain-list">
+        {{range .Artifacts}}
+        <li>
+          <a href="/artifacts/{{.ID}}">{{.Name}}</a>
+          <span class="entry-meta">{{humanize .Kind}}{{with .Size}} · {{byteCount (derefInt64 .)}}{{end}} · <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></span>
+        </li>
         {{end}}
       </ul>
       {{else}}
-      <p class="empty">No open investigations yet.</p>
+      <p class="empty">No artifacts have been recorded yet.</p>
       {{end}}
     </section>
   </div>
+
+  <div class="two-col home-columns">
+    <section class="section">
+      <div class="section-head"><h2>Recent notes</h2><a class="quiet-link" href="/notes">All notes →</a></div>
+      {{if .Notes}}
+      <ul class="notebook-list">
+        {{range .Notes}}
+        <li>
+          <p class="entry-kicker">Model-authored · <time datetime="{{.Note.CreatedAt}}">{{dateShort .Note.CreatedAt}}</time></p>
+          <p class="notebook-title"><a href="/notes/{{.Note.ID}}">{{default .Title "Untitled note"}}</a></p>
+          {{with .Excerpt}}<p class="notebook-body">{{truncate . 200}}</p>{{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty">No notes have been recorded yet.</p>
+      {{end}}
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Open questions</h2><a class="quiet-link" href="/questions">All questions →</a></div>
+      {{if .Questions}}
+      <ul class="question-list">
+        {{range .Questions}}
+        <li><a href="/questions/{{.Question.ID}}">{{.Question.Text}}</a> <span class="tag">{{status .Question.Status}}</span></li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty">No open questions yet.</p>
+      {{end}}
+    </section>
+  </div>
+
+  <section class="section">
+    <div class="section-head"><h2>Recent observations</h2><a class="quiet-link" href="/observations">All observations →</a></div>
+    {{if .Observations}}
+    <ul class="plain-list">
+      {{range .Observations}}
+      <li>
+        <a class="mono" href="/observations/{{.ID}}">{{shortID .ID}}</a>
+        <span>{{truncate .Content 160}}</span>
+        <span class="entry-meta">{{world .World}} · <time datetime="{{.CreatedAt}}">{{dateShort .CreatedAt}}</time></span>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="empty">No observations have been recorded yet.</p>
+    {{end}}
+  </section>
 </main>
 {{template "footer" .}}{{end}}

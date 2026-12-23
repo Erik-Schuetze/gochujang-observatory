@@ -104,24 +104,22 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", s.home)
-	mux.HandleFunc("GET /journal", s.journal)
-	mux.HandleFunc("GET /activity", s.activity)
-	mux.HandleFunc("GET /activity/{id}", s.activityDetail)
+	mux.HandleFunc("GET /sessions", s.sessions)
 	mux.HandleFunc("GET /sessions/{id}", s.session)
 	mux.HandleFunc("GET /sessions/{id}/raw", s.sessionRaw)
 	mux.HandleFunc("GET /episodes/{id}", s.episode)
+	mux.HandleFunc("GET /notes", s.notes)
 	mux.HandleFunc("GET /notes/{id}", s.note)
-	mux.HandleFunc("GET /investigations", s.investigations)
-	mux.HandleFunc("GET /investigations/{id}", s.investigation)
-	mux.HandleFunc("GET /theories/{id}", s.theory)
+	mux.HandleFunc("GET /questions", s.questions)
+	mux.HandleFunc("GET /questions/{id}", s.question)
 	mux.HandleFunc("GET /observations", s.observations)
 	mux.HandleFunc("GET /observations/{id}", s.observation)
-	mux.HandleFunc("GET /laboratory", s.laboratory)
-	mux.HandleFunc("GET /laboratory/experiments/{id}", s.experiment)
-	mux.HandleFunc("GET /laboratory/artifacts/{id}", s.artifact)
-	mux.HandleFunc("GET /laboratory/artifacts/{id}/content", s.artifactContent)
+	mux.HandleFunc("GET /artifacts", s.artifacts)
+	mux.HandleFunc("GET /artifacts/{id}", s.artifact)
+	mux.HandleFunc("GET /artifacts/{id}/content", s.artifactContent)
+	mux.HandleFunc("GET /activity", s.activity)
+	mux.HandleFunc("GET /activity/{id}", s.activityDetail)
 	mux.HandleFunc("GET /archive", s.archive)
-	mux.HandleFunc("GET /self-model", s.selfModel)
 	mux.HandleFunc("GET /status", s.status)
 	mux.HandleFunc("GET /about", s.about)
 	mux.HandleFunc("GET /api/live", s.apiLive)
@@ -134,7 +132,43 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /static", func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	})
+
+	// Redirects from the earlier information architecture.
+	mux.HandleFunc("GET /journal", redirectTo("/sessions"))
+	mux.HandleFunc("GET /investigations", redirectTo("/questions"))
+	mux.HandleFunc("GET /investigations/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if !gochujang.ValidID(id) {
+			s.notFound(w, r)
+			return
+		}
+		http.Redirect(w, r, "/questions/"+id, http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("GET /laboratory", redirectTo("/artifacts"))
+	mux.HandleFunc("GET /laboratory/artifacts/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if !gochujang.ValidID(id) {
+			s.notFound(w, r)
+			return
+		}
+		http.Redirect(w, r, "/artifacts/"+id, http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("GET /laboratory/artifacts/{id}/content", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if !gochujang.ValidID(id) {
+			s.notFound(w, r)
+			return
+		}
+		http.Redirect(w, r, "/artifacts/"+id+"/content", http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("GET /self-model", redirectTo("/status"))
 	mux.HandleFunc("/", s.notFound)
+}
+
+func redirectTo(target string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
+	}
 }
 
 // ------------------------------------------------------------------ middleware

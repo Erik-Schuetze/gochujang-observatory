@@ -147,7 +147,7 @@ func TestImageArtifactClassificationAndTemplate(t *testing.T) {
 		t.Fatalf("artifact view=%+v", view)
 	}
 	page := ArtifactPage{
-		Base: newBase("/laboratory/artifacts/"+image.ID, "plot.png", "desc", "test", "abc", "test"),
+		Base: newBase("/artifacts/"+image.ID, "plot.png", "desc", "test", "abc", "test"),
 		View: view,
 	}
 	var buf bytes.Buffer
@@ -155,7 +155,7 @@ func TestImageArtifactClassificationAndTemplate(t *testing.T) {
 		t.Fatalf("render artifact: %v", err)
 	}
 	out := buf.String()
-	want := `<img src="/laboratory/artifacts/ART-0123456789abcdef/content" alt="plot.png"`
+	want := `<img src="/artifacts/ART-0123456789abcdef/content" alt="plot.png"`
 	if !strings.Contains(out, want) {
 		t.Fatalf("image artifact did not render <img>: %s", out[:800])
 	}

@@ -33,7 +33,7 @@
       {{if .Episode.Tags}}<p class="tags">{{range .Episode.Tags}}<span class="tag">{{.}}</span>{{end}}</p>{{end}}
       {{if .Episode.Artifacts}}
       <p class="eyebrow">Artifacts</p>
-      <ul class="plain-list">{{range .Episode.Artifacts}}<li><a href="/laboratory/artifacts/{{.}}">{{shortID .}}</a></li>{{end}}</ul>
+      <ul class="plain-list">{{range .Episode.Artifacts}}<li><a href="/artifacts/{{.}}">{{shortID .}}</a></li>{{end}}</ul>
       {{end}}
       <p class="rail-note">Episode text is written by Gochu and recorded by the harness. Fallback summaries carry a harness-generated label.</p>
     </aside>

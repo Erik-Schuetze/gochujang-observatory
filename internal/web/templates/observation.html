@@ -1,9 +1,9 @@
 {{define "observation"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap record-page">
   <header class="page-head">
-    <p class="eyebrow">Field note · {{.View.WorldName}} · {{trust .View.Obs.Trust}}{{if .View.Mock}} · mock session{{end}}</p>
+    <p class="eyebrow">Observation · {{.View.WorldName}} · {{trust .View.Obs.Trust}}{{if .View.Mock}} · mock session{{end}}</p>
     <h1>{{.View.Headline}}</h1>
-    {{if .View.Mock}}<p class="calibration-note"><span class="entry-type">Mock session</span> This observation was recorded during a scripted plumbing test and is kept in the archive.</p>{{end}}
+    {{if .View.Mock}}<p class="calibration-note"><span class="entry-type">Mock session</span> This observation was recorded during a scripted plumbing test.</p>{{end}}
     {{with .View.Obs.Action}}<p class="lede">Action: {{.}}</p>{{end}}
     {{template "freshness" .Freshness}}
   </header>

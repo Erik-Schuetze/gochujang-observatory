@@ -87,7 +87,7 @@ func TestArtifactContentNeverExecutesGeneratedMarkup(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server := newArtifactServer(t, tc.contentType, []byte(tc.body), "")
 			recorder := artifactRequest(
-				server, "/laboratory/artifacts/"+testArtifactID+"/content")
+				server, "/artifacts/"+testArtifactID+"/content")
 			if recorder.Code != http.StatusOK {
 				t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 			}
@@ -125,7 +125,7 @@ func TestArtifactContentRejectsOversizedStreamBeforeCopying(t *testing.T) {
 	server := newArtifactServer(t, "text/plain", []byte("small"),
 		"104857600")
 	recorder := artifactRequest(
-		server, "/laboratory/artifacts/"+testArtifactID+"/content")
+		server, "/artifacts/"+testArtifactID+"/content")
 	if recorder.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -134,7 +134,7 @@ func TestArtifactContentRejectsOversizedStreamBeforeCopying(t *testing.T) {
 func TestArtifactContentRejectsInvalidID(t *testing.T) {
 	server := newArtifactServer(t, "text/plain", []byte("small"), "")
 	recorder := artifactRequest(
-		server, "/laboratory/artifacts/../../etc/passwd/content")
+		server, "/artifacts/../../etc/passwd/content")
 	if recorder.Code == http.StatusOK {
 		t.Fatalf("path traversal served content: %q", recorder.Body.String())
 	}

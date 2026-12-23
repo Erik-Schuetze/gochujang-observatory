@@ -32,6 +32,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	var notes []gochujang.Note
 	var questions []gochujang.Question
 	var obs []gochujang.Observation
+	var artifacts []gochujang.Artifact
 	var activity []gochujang.Step
 	includeMock := true
 	includeSynthetic := true
@@ -61,17 +62,26 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
+		if v, _, err := s.loadArtifacts(gctx, gochujang.ArtifactQuery{SessionID: id, ListOptions: gochujang.ListOptions{Limit: 500}, IncludeMock: &includeMock}); err == nil {
+			artifacts = v.Items
+		}
+		return nil
+	})
+	g.Go(func() error {
 		if v, _, err := s.loadActivity(gctx, gochujang.ActivityQuery{SessionID: id, ListOptions: gochujang.ListOptions{Limit: 20, Order: "desc"}, IncludeMock: &includeMock}); err == nil {
 			activity = v.Items
 		}
 		return nil
 	})
 	_ = g.Wait()
+	sort.SliceStable(artifacts, func(i, j int) bool {
+		return ParseTime(artifacts[i].CreatedAt).After(ParseTime(artifacts[j].CreatedAt))
+	})
 
 	heading := sessionDisplayTitle(sess, episodes)
 	base := s.base(r, "/sessions/"+id, heading+" — gochujang.", "A recorded Gochujang session.")
 	base.Freshness = s.freshness(ctx, meta)
-	s.render(w, r, "session", SessionPage{Base: base, Heading: heading, Session: sess, Episodes: episodes, Notes: notes, Questions: questions, Observations: obs, Activity: activity})
+	s.render(w, r, "session", SessionPage{Base: base, Heading: heading, Session: sess, Episodes: episodes, Notes: notes, Questions: questions, Observations: obs, Artifacts: artifacts, Activity: activity})
 }
 
 func (s *Server) sessionRaw(w http.ResponseWriter, r *http.Request) {
@@ -153,34 +163,6 @@ func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "note", NotePage{Base: base, Note: n, Session: session, Observations: obs})
 }
 
-func (s *Server) theory(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !gochujang.ValidID(id) {
-		s.notFound(w, r)
-		return
-	}
-	ctx, cancel := s.reqCtx(r)
-	defer cancel()
-	t, meta, err := s.loadTheory(ctx, id)
-	if err != nil {
-		if gochujang.IsNotFound(err) {
-			s.notFound(w, r)
-			return
-		}
-		s.renderError(w, r, http.StatusBadGateway, "The theory could not be loaded.")
-		return
-	}
-	var q *gochujang.Question
-	if t.QuestionID != nil {
-		if v, _, err := s.loadQuestion(ctx, *t.QuestionID); err == nil {
-			q = &v
-		}
-	}
-	base := s.base(r, "/theories/"+id, "Theory "+shortID(id)+" — gochujang.", truncatePlain(t.Statement, 155))
-	base.Freshness = s.freshness(ctx, meta)
-	s.render(w, r, "theory", TheoryPage{Base: base, Theory: t, Question: q})
-}
-
 // ------------------------------------------------------------------ static pages
 
 func (s *Server) about(w http.ResponseWriter, r *http.Request) {
@@ -198,6 +180,7 @@ type SessionPage struct {
 	Notes        []gochujang.Note
 	Questions    []gochujang.Question
 	Observations []gochujang.Observation
+	Artifacts    []gochujang.Artifact
 	Activity     []gochujang.Step
 }
 
@@ -214,17 +197,9 @@ type NotePage struct {
 	Observations []gochujang.Observation
 }
 
-type TheoryPage struct {
-	Base
-	Theory   gochujang.Theory
-	Question *gochujang.Question
-}
-
 type AboutPage struct{ Base }
 type NotFoundPage struct{ Base }
 type ErrorPage struct {
 	Base
 	Message string
 }
-
-type MemoryPage struct{ Base }

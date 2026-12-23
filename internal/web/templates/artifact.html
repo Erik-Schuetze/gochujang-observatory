@@ -3,7 +3,7 @@
   <header class="page-head">
     <p class="eyebrow">Artifact · {{humanize .View.Artifact.Kind}}</p>
     <h1>{{.View.Artifact.Name}}</h1>
-    <p class="lede">{{.View.Summary}} registered in Gochu's workshop.</p>
+    <p class="lede">{{.View.Summary}} registered in Gochu's record.</p>
     {{template "freshness" .Freshness}}
   </header>
 
@@ -14,14 +14,14 @@
         {{with .View.Artifact.File.Reason}}<p class="small">{{.}}</p>{{end}}
       {{else if eq .View.Class "image"}}
         <figure class="artifact-figure">
-          <img src="/laboratory/artifacts/{{.View.Artifact.ID}}/content" alt="{{.View.Artifact.Name}}" loading="lazy">
+          <img src="/artifacts/{{.View.Artifact.ID}}/content" alt="{{.View.Artifact.Name}}" loading="lazy">
           <figcaption><span class="fig-label">Artifact</span> {{.View.Artifact.Name}}</figcaption>
         </figure>
       {{else if eq .View.Class "binary"}}
         <div class="artifact-download">
           <p><strong>{{.View.Artifact.Name}}</strong></p>
           <p class="small">{{.View.Summary}} · {{default .View.ContentType "unknown type"}} · {{byteCount .View.Bytes}}</p>
-          <p><a class="button" href="/laboratory/artifacts/{{.View.Artifact.ID}}/content">Download file</a></p>
+          <p><a class="button" href="/artifacts/{{.View.Artifact.ID}}/content">Download file</a></p>
           <p class="small">The file is served by artifact ID and downloaded rather than rendered.</p>
         </div>
       {{else if .View.ContentError}}
@@ -59,9 +59,9 @@
       {{end}}
 
       {{if .View.Truncated}}
-      <p class="artifact-more"><a class="quiet-link" href="/laboratory/artifacts/{{.View.Artifact.ID}}/content">Open the full content →</a></p>
+      <p class="artifact-more"><a class="quiet-link" href="/artifacts/{{.View.Artifact.ID}}/content">Open the full content →</a></p>
       {{else if and .View.Artifact.Retrievable (ne .View.Class "image") (ne .View.Class "binary")}}
-      <p class="artifact-more"><a class="quiet-link" href="/laboratory/artifacts/{{.View.Artifact.ID}}/content">Open the original content →</a></p>
+      <p class="artifact-more"><a class="quiet-link" href="/artifacts/{{.View.Artifact.ID}}/content">Open the original content →</a></p>
       {{end}}
 
       {{with jsonPairs .View.Artifact.Manifest}}

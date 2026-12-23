@@ -2,7 +2,7 @@ package web
 
 // Field-note view shaping: world/trust grouping, provenance and quiet
 // empty states. Calibration measurements are ordinary records here; the
-// synthetic chart belongs to the investigation context, not this page.
+// observations are shown directly here.
 
 import (
 	"encoding/json"
@@ -297,7 +297,7 @@ func hostOf(s string) string {
 	return strings.ToLower(u.Hostname())
 }
 
-// observationFacets builds world and trust counts for the field-notes index.
+// observationFacets builds world and trust counts for the observations index.
 func observationFacets(all []gochujang.Observation) ([]Facet, []Facet) {
 	worldCounts := map[string]int{}
 	trustCounts := map[string]int{}

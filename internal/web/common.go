@@ -8,13 +8,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
-	"github.com/Erik-Schuetze/gochujang-observatory/internal/chart"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
@@ -104,44 +101,6 @@ func defaultStr(s, fallback string) string {
 		return fallback
 	}
 	return s
-}
-
-func probePoints(items []gochujang.Observation) ([]chart.Point, []chart.Series) {
-	points := make([]chart.Point, 0, len(items))
-	counts := map[string]int{}
-	for _, o := range items {
-		if o.World != "synthetic" || o.Action != "probe" {
-			continue
-		}
-		var p struct{ X, Y float64 }
-		if err := json.Unmarshal(o.Params, &p); err != nil {
-			continue
-		}
-		var f struct{ Y1, Y2 float64 }
-		if err := json.Unmarshal(o.Features, &f); err != nil {
-			continue
-		}
-		sid := ""
-		if o.SessionID != nil {
-			sid = *o.SessionID
-		}
-		points = append(points, chart.Point{X: p.X, Y: p.Y, Y1: f.Y1, Y2: f.Y2, Session: sid, ID: o.ID})
-		counts[sid]++
-	}
-	keys := make([]string, 0, len(counts))
-	for k := range counts {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	series := make([]chart.Series, 0, len(keys))
-	for i, k := range keys {
-		class := "probe-dot-a"
-		if i%2 == 1 {
-			class = "probe-dot-b probe-square"
-		}
-		series = append(series, chart.Series{Key: k, Label: shortID(k) + " (" + strconv.Itoa(counts[k]) + ")", Class: class})
-	}
-	return points, series
 }
 
 func max(a, b int) int {

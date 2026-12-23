@@ -38,15 +38,29 @@
         <div class="section-head"><h2>Questions</h2><span class="count">{{len .Questions}}</span></div>
         {{if .Questions}}
         <ul class="question-list">
-          {{range .Questions}}<li><a href="/investigations/{{.ID}}">{{.Text}}</a> <span class="tag">{{status .Status}}</span></li>{{end}}
+          {{range .Questions}}<li><a href="/questions/{{.ID}}">{{.Text}}</a> <span class="tag">{{status .Status}}</span></li>{{end}}
         </ul>
         {{else}}<p class="empty">No questions were recorded in this session.</p>{{end}}
       </section>
 
       <section class="section">
-        <div class="section-head"><h2>Observations</h2><span class="count">{{len .Observations}}</span>{{if or (eq .Session.Provenance "mock") (eq .Session.Provenance "calibration")}}<a class="quiet-link" href="/archive">Archive observations →</a>{{else}}<a class="quiet-link" href="/observations?session_id={{.Session.ID}}">Field notes →</a>{{end}}</div>
+        <div class="section-head"><h2>Artifacts</h2><span class="count">{{len .Artifacts}}</span></div>
+        {{if .Artifacts}}
+        <ul class="record-list">
+          {{range .Artifacts}}
+          <li>
+            <p class="entry-kicker">{{humanize .Kind}}{{with .ContentType}} · <span class="mono">{{.}}</span>{{end}} · <time datetime="{{.CreatedAt}}">{{timeShort .CreatedAt}}</time></p>
+            <p><a href="/artifacts/{{.ID}}">{{.Name}}</a>{{with .Size}} <span class="small">{{byteCount (derefInt64 .)}}</span>{{end}}</p>
+          </li>
+          {{end}}
+        </ul>
+        {{else}}<p class="empty">No artifacts were recorded in this session.</p>{{end}}
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2>Observations</h2><span class="count">{{len .Observations}}</span><a class="quiet-link" href="/observations?session_id={{.Session.ID}}">All observations →</a></div>
         {{if .Observations}}
-        <p>{{plural (len .Observations) "observation" "observations"}} recorded in this session. Parameters, features and provenance are in the field notes.</p>
+        <p>{{plural (len .Observations) "observation" "observations"}} recorded in this session. Parameters, features and provenance are in the observation records.</p>
         {{else}}<p class="quiet-empty">No observations were recorded in this session.</p>{{end}}
       </section>
 

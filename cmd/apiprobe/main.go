@@ -56,39 +56,15 @@ func main() {
 		{"questions", func(ctx context.Context) (any, error) {
 			return client.Questions(ctx, gochujang.QuestionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
-		{"threads", func(ctx context.Context) (any, error) {
-			return client.Threads(ctx, gochujang.ListOptions{Limit: 500})
-		}},
 		{"episodes", func(ctx context.Context) (any, error) {
 			return client.Episodes(ctx, gochujang.EpisodeQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
 		{"notes", func(ctx context.Context) (any, error) {
 			return client.Notes(ctx, gochujang.NoteQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
-		{"theories", func(ctx context.Context) (any, error) {
-			return client.Theories(ctx, gochujang.TheoryQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
-		}},
-		{"predictions", func(ctx context.Context) (any, error) {
-			return client.Predictions(ctx, gochujang.PredictionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
-		}},
-		{"revisions", func(ctx context.Context) (any, error) {
-			return client.Revisions(ctx, gochujang.RevisionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
-		}},
-		{"surprises", func(ctx context.Context) (any, error) {
-			return client.Surprises(ctx, gochujang.SurpriseQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
-		}},
-		{"experiments", func(ctx context.Context) (any, error) {
-			return client.Experiments(ctx, gochujang.ExperimentQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
-		}},
-		{"experiment-runs", func(ctx context.Context) (any, error) {
-			return client.ExperimentRuns(ctx, gochujang.RunQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
-		}},
 		{"artifacts", func(ctx context.Context) (any, error) {
 			return client.Artifacts(ctx, gochujang.ArtifactQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
 		}},
-		{"memory", func(ctx context.Context) (any, error) { return client.Memory(ctx) }},
-		{"skills", func(ctx context.Context) (any, error) { return client.Skills(ctx) }},
-		{"self-model", func(ctx context.Context) (any, error) { return client.SelfModel(ctx) }},
 	}
 
 	for _, call := range calls {

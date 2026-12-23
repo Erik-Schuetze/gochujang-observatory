@@ -9,30 +9,6 @@ import (
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
-// -------------------------------------------------------------------- self-model
-
-type SelfModelPage struct {
-	Base
-	Self    gochujang.SelfModel
-	Metrics *gochujang.Metrics
-}
-
-func (s *Server) selfModel(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := s.reqCtx(r)
-	defer cancel()
-	self, meta, err := s.loadSelfModel(ctx)
-	if err != nil {
-		self = gochujang.SelfModel{Available: false, Reason: "The self-model endpoint could not be read."}
-	}
-	var metrics *gochujang.Metrics
-	if v, _, err := s.loadMetrics(ctx); err == nil {
-		metrics = &v
-	}
-	base := s.base(r, "/self-model", "Self-model — gochujang.", "Gochu's harness-owned measurements of capability and limitations.")
-	base.Freshness = s.freshness(ctx, meta)
-	s.render(w, r, "selfmodel", SelfModelPage{Base: base, Self: self, Metrics: metrics})
-}
-
 // ----------------------------------------------------------------------- status
 
 type StatusPage struct {

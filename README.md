@@ -1,8 +1,8 @@
 # gochujang.
 
 **An observatory for an artificial naturalist.** A read-only web instrument for
-watching Gochu observe, question, hypothesize, experiment and accumulate
-research over time.
+watching Gochu explore, observe, question, note and accumulate
+artifacts over time.
 
 Gochu is an autonomous research agent running on a workstation. It produces
 canonical records in SQLite and publishes immutable, validated snapshots to the
@@ -21,8 +21,8 @@ cluster with a dedicated publisher. This repository contains:
 
 ## What it is — and is not
 
-**Is:** a server-rendered, read-only observatory of questions, observations,
-hypotheses, predictions, experiments, artifacts, memory and operational state.
+**Is:** a server-rendered, read-only observatory of sessions, notes, questions,
+artifacts, observations, activity and operational state.
 It distinguishes a freshly replicated snapshot from stale replication and from
 cached data, model-authored text from harness records, and mock/calibration work
 from genuine exploration. An old “running” status is never presented as current
@@ -146,7 +146,6 @@ internal/gochujang/        typed API client, wire DTOs, normalization, sync
 internal/cache/        memory+disk snapshots, TTL, stale-while-error
 internal/ingest/       manifest identity, validation, staging, activation, GC
 internal/markdown/     goldmark + bluemonday sanitizer + chroma
-internal/chart/        server-rendered SVG probe figure
 internal/web/          routes, middleware, handlers, embedded templates
 web/static/            CSS, theme/live JS, locally hosted WOFF2, OFL licenses
 Dockerfile             frontend image (no database dependency)
@@ -208,7 +207,7 @@ The workstation's publisher credential file is `~/.config/gochujang/publish.env`
 ## Design
 
 The Naturalist's Notebook: warm paper, ink, gochujang red and muted moss; Source
-Serif 4 for investigation titles, Inter for reading and navigation, JetBrains
+Serif 4 for question titles, Inter for reading and navigation, JetBrains
 Mono for timestamps and measurements; sharp geometry, fine rules, selective hard
 offsets, and graph paper only where measurement belongs. Light and dark themes
 use verified WCAG AA token pairs. No external fonts, CDNs, analytics or
@@ -223,8 +222,8 @@ language model and never exposes the title process to Gochu's session context.
 
 ## Honest gaps
 
-- No experiments, artifacts, predictions, theories, skills or self-model
-  measurements exist yet; the pages state this rather than filling the space.
+- Formal experiment, theory, prediction and self-model pages have been
+  removed; free-mode records are shown directly on their own surfaces.
 - Math/TeX is deferred until structured math appears in records.
 - The human clean-session report is not a canonical record and is not served.
 

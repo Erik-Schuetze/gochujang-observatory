@@ -151,19 +151,17 @@ type StatusEnvelope struct {
 
 // StatusData is the parsed status export. Unknown fields are ignored.
 type StatusData struct {
-	GeneratedAt           string                     `json:"generated_at"`
-	State                 string                     `json:"state"`
-	Session               *StatusSession             `json:"session"`
-	LastAction            *LastAction                `json:"last_action"`
-	OpenQuestions         []Question                 `json:"open_questions"`
-	UnresolvedPredictions []Prediction               `json:"unresolved_predictions"`
-	LastSurprise          *Surprise                  `json:"last_surprise"`
-	LastArtifact          *Artifact                  `json:"last_artifact"`
-	EvidenceBalance       map[string]int             `json:"evidence_balance"`
-	Counts                map[string]json.RawMessage `json:"counts"`
-	Model                 *ModelStatus               `json:"model"`
-	Budgets               *Budgets                   `json:"budgets"`
-	LastTool              *LastTool                  `json:"last_tool"`
+	GeneratedAt     string                     `json:"generated_at"`
+	State           string                     `json:"state"`
+	Session         *StatusSession             `json:"session"`
+	LastAction      *LastAction                `json:"last_action"`
+	OpenQuestions   []Question                 `json:"open_questions"`
+	LastArtifact    *Artifact                  `json:"last_artifact"`
+	EvidenceBalance map[string]int             `json:"evidence_balance"`
+	Counts          map[string]json.RawMessage `json:"counts"`
+	Model           *ModelStatus               `json:"model"`
+	Budgets         *Budgets                   `json:"budgets"`
+	LastTool        *LastTool                  `json:"last_tool"`
 }
 
 type StatusSession struct {
@@ -206,25 +204,21 @@ type LastTool struct {
 }
 
 type Current struct {
-	Object                string                     `json:"object"`
-	APIVersion            string                     `json:"api_version"`
-	GeneratedAt           string                     `json:"generated_at"`
-	Mode                  string                     `json:"mode"`
-	Sync                  *Sync                      `json:"sync"`
-	StatusExport          StatusExport               `json:"status_export"`
-	Status                json.RawMessage            `json:"status"`
-	Session               *Session                   `json:"session"`
-	ActiveQuestion        *Question                  `json:"active_question"`
-	OpenQuestions         []Question                 `json:"open_questions"`
-	UnresolvedPredictions []Prediction               `json:"unresolved_predictions"`
-	RecentActivity        []Step                     `json:"recent_activity"`
-	LatestEpisode         *Episode                   `json:"latest_episode"`
-	LatestTheory          *Theory                    `json:"latest_theory"`
-	LatestExperiment      *Experiment                `json:"latest_experiment"`
-	LastSurprise          *Surprise                  `json:"last_surprise"`
-	LastArtifact          *Artifact                  `json:"last_artifact"`
-	EvidenceBalance       map[string]int             `json:"evidence_balance"`
-	Counts                map[string]json.RawMessage `json:"counts"`
+	Object          string                     `json:"object"`
+	APIVersion      string                     `json:"api_version"`
+	GeneratedAt     string                     `json:"generated_at"`
+	Mode            string                     `json:"mode"`
+	Sync            *Sync                      `json:"sync"`
+	StatusExport    StatusExport               `json:"status_export"`
+	Status          json.RawMessage            `json:"status"`
+	Session         *Session                   `json:"session"`
+	ActiveQuestion  *Question                  `json:"active_question"`
+	OpenQuestions   []Question                 `json:"open_questions"`
+	RecentActivity  []Step                     `json:"recent_activity"`
+	LatestEpisode   *Episode                   `json:"latest_episode"`
+	LastArtifact    *Artifact                  `json:"last_artifact"`
+	EvidenceBalance map[string]int             `json:"evidence_balance"`
+	Counts          map[string]json.RawMessage `json:"counts"`
 }
 
 // CountInt returns the integer value stored under key in a counts object.
@@ -398,167 +392,6 @@ type Origin struct {
 	ObservationIDs []string `json:"observation_ids"`
 }
 
-type Theory struct {
-	Object      string          `json:"object"`
-	APIVersion  string          `json:"api_version"`
-	GeneratedAt string          `json:"generated_at"`
-	ID          string          `json:"id"`
-	SessionID   *string         `json:"session_id"`
-	CreatedAt   string          `json:"created_at"`
-	QuestionID  *string         `json:"question_id"`
-	Version     int             `json:"version"`
-	Kind        string          `json:"kind"`
-	Statement   string          `json:"statement"`
-	Scope       *string         `json:"scope"`
-	Mechanism   *string         `json:"mechanism"`
-	Assumptions *string         `json:"assumptions"`
-	Parameters  json.RawMessage `json:"parameters"`
-	Competing   json.RawMessage `json:"competing"`
-	Confidence  *float64        `json:"confidence"`
-	ModelKind   *string         `json:"model_kind"`
-	ModelPath   *string         `json:"model_path"`
-	ModelHash   *string         `json:"model_hash"`
-	Supersedes  *string         `json:"supersedes"`
-}
-
-type Prediction struct {
-	Object      string          `json:"object"`
-	APIVersion  string          `json:"api_version"`
-	GeneratedAt string          `json:"generated_at"`
-	ID          string          `json:"id"`
-	SessionID   *string         `json:"session_id"`
-	CreatedAt   string          `json:"created_at"`
-	TheoryID    *string         `json:"theory_id"`
-	QuestionID  *string         `json:"question_id"`
-	Target      json.RawMessage `json:"target"`
-	Expected    json.RawMessage `json:"expected"`
-	Probability *float64        `json:"probability"`
-	Tolerance   *float64        `json:"tolerance"`
-	ErrorKind   *string         `json:"error_kind"`
-	ErrorValue  *float64        `json:"error_value"`
-	Brier       *float64        `json:"brier"`
-	Resolved    bool            `json:"resolved"`
-	ResolvedAt  *string         `json:"resolved_at"`
-	IsHeldout   bool            `json:"is_heldout"`
-
-	// Schema v2 resolution and preregistration provenance.
-	TargetKey         *string         `json:"target_key"`
-	Context           json.RawMessage `json:"context"`
-	ResolvedByKind    *string         `json:"resolved_by_kind"`
-	ResolvedByID      *string         `json:"resolved_by_id"`
-	ResolvedSessionID *string         `json:"resolved_session_id"`
-	ResolutionNote    *string         `json:"resolution_note"`
-	Experiments       []ExperimentRef `json:"experiments"`
-	ExperimentIDs     []string        `json:"experiment_ids"`
-	Preregistered     bool            `json:"preregistered"`
-}
-
-// ExperimentRef is the compact experiment link included with a prediction.
-type ExperimentRef struct {
-	ID           string  `json:"id"`
-	PredictionID *string `json:"prediction_id"`
-	Mode         string  `json:"mode"`
-	Status       string  `json:"status"`
-	Title        string  `json:"title"`
-	CreatedAt    string  `json:"created_at"`
-}
-
-type Revision struct {
-	Object             string   `json:"object"`
-	APIVersion         string   `json:"api_version"`
-	GeneratedAt        string   `json:"generated_at"`
-	ID                 string   `json:"id"`
-	SessionID          *string  `json:"session_id"`
-	CreatedAt          string   `json:"created_at"`
-	TheoryID           string   `json:"theory_id"`
-	FromVersion        *int     `json:"from_version"`
-	ToVersion          *int     `json:"to_version"`
-	Reason             string   `json:"reason"`
-	PredictionErrorIDs []string `json:"prediction_error_ids"`
-}
-
-type Action struct {
-	Object       string          `json:"object"`
-	APIVersion   string          `json:"api_version"`
-	GeneratedAt  string          `json:"generated_at"`
-	ID           string          `json:"id"`
-	SessionID    *string         `json:"session_id"`
-	CreatedAt    string          `json:"created_at"`
-	QuestionID   *string         `json:"question_id"`
-	Action       json.RawMessage `json:"action"`
-	Cost         *float64        `json:"cost"`
-	ExpectedLP   *float64        `json:"expected_lp"`
-	Chosen       bool            `json:"chosen"`
-	Rationale    *string         `json:"rationale"`
-	RealizedGain *float64        `json:"realized_gain"`
-}
-
-type Surprise struct {
-	Object         string          `json:"object"`
-	APIVersion     string          `json:"api_version"`
-	GeneratedAt    string          `json:"generated_at"`
-	ID             string          `json:"id"`
-	SessionID      *string         `json:"session_id"`
-	CreatedAt      string          `json:"created_at"`
-	PredictionID   *string         `json:"prediction_id"`
-	Expected       json.RawMessage `json:"expected"`
-	Observed       json.RawMessage `json:"observed"`
-	ErrorValue     *float64        `json:"error_value"`
-	Classification string          `json:"classification"`
-	NoiseEstimate  *float64        `json:"noise_estimate"`
-	FollowUp       *string         `json:"follow_up"`
-}
-
-type Experiment struct {
-	Object       string          `json:"object"`
-	APIVersion   string          `json:"api_version"`
-	GeneratedAt  string          `json:"generated_at"`
-	ID           string          `json:"id"`
-	SessionID    *string         `json:"session_id"`
-	CreatedAt    string          `json:"created_at"`
-	QuestionID   *string         `json:"question_id"`
-	TheoryID     *string         `json:"theory_id"`
-	PredictionID *string         `json:"prediction_id"`
-	Title        string          `json:"title"`
-	Mode         string          `json:"mode"`
-	Protocol     *string         `json:"protocol"`
-	Criteria     json.RawMessage `json:"criteria"`
-	Entrypoint   string          `json:"entrypoint"`
-	FrozenDir    string          `json:"frozen_dir"`
-	CodeHash     string          `json:"code_hash"`
-	Status       string          `json:"status"`
-	Result       json.RawMessage `json:"result"`
-	Conclusion   *string         `json:"conclusion"`
-
-	// Detail responses add the cited prediction and whether this experiment was
-	// preregistered against it. Optional for list responses.
-	Prediction    *Prediction `json:"prediction"`
-	Preregistered bool        `json:"preregistered"`
-}
-
-type ExperimentRun struct {
-	Object       string          `json:"object"`
-	APIVersion   string          `json:"api_version"`
-	GeneratedAt  string          `json:"generated_at"`
-	ID           string          `json:"id"`
-	SessionID    *string         `json:"session_id"`
-	CreatedAt    string          `json:"created_at"`
-	ExperimentID string          `json:"experiment_id"`
-	StartedAt    string          `json:"started_at"`
-	EndedAt      *string         `json:"ended_at"`
-	ExitCode     *int            `json:"exit_code"`
-	StdoutPath   *string         `json:"stdout_path"`
-	StderrPath   *string         `json:"stderr_path"`
-	StdoutSHA    *string         `json:"stdout_sha"`
-	Metrics      json.RawMessage `json:"metrics"`
-	Artifacts    json.RawMessage `json:"artifacts"`
-	EnvHash      *string         `json:"env_hash"`
-	Seed         *int64          `json:"seed"`
-	WallTime     *float64        `json:"wall_time"`
-	Status       string          `json:"status"`
-	IntentKey    *string         `json:"intent_key"`
-}
-
 type Episode struct {
 	Object        string   `json:"object"`
 	APIVersion    string   `json:"api_version"`
@@ -621,103 +454,6 @@ type ArtifactFile struct {
 	Reason *string `json:"reason"`
 }
 
-type RetrievalEntry struct {
-	Object    string   `json:"object"`
-	ID        int64    `json:"id"`
-	SessionID *string  `json:"session_id"`
-	Query     string   `json:"query"`
-	ResultIDs []string `json:"result_ids"`
-	Used      bool     `json:"used"`
-	Helped    bool     `json:"helped"`
-	CreatedAt string   `json:"created_at"`
-}
-
-type Thread struct {
-	Object             string         `json:"object"`
-	Question           Question       `json:"question"`
-	Ancestors          []Question     `json:"ancestors"`
-	Children           []Question     `json:"children"`
-	Theories           []Theory       `json:"theories"`
-	Predictions        []Prediction   `json:"predictions"`
-	Experiments        []Experiment   `json:"experiments"`
-	Revisions          []Revision     `json:"revisions"`
-	OriginObservations []Observation  `json:"origin_observations"`
-	MissingOriginIDs   []string       `json:"missing_origin_observation_ids"`
-	Counts             map[string]int `json:"counts"`
-	APIVersion         string         `json:"api_version"`
-	GeneratedAt        string         `json:"generated_at"`
-
-	// Schema v2 append-only question lifecycle. Optional for older responses.
-	Events           []QuestionEvent `json:"events"`
-	Conclusions      []QuestionEvent `json:"conclusions"`
-	LatestConclusion *QuestionEvent  `json:"latest_conclusion"`
-}
-
-type ThreadSummary struct {
-	Object               string         `json:"object"`
-	Question             Question       `json:"question"`
-	ParentID             *string        `json:"parent_id"`
-	OriginObservationIDs []string       `json:"origin_observation_ids"`
-	Counts               map[string]int `json:"counts"`
-}
-
-// SourceBreakdown is the read-only /v1/sources aggregate over recorded
-// observation provenance. Counts describe fetch activity, not importance.
-type SourceBreakdown struct {
-	Object           string          `json:"object"`
-	APIVersion       string          `json:"api_version"`
-	GeneratedAt      string          `json:"generated_at"`
-	Mode             string          `json:"mode"`
-	ReadOnly         bool            `json:"read_only"`
-	Domains          []SourceCount   `json:"domains"`
-	Sources          []SourceCount   `json:"sources"`
-	Engines          []SourceCount   `json:"engines"`
-	CacheHits        int             `json:"cache_hits"`
-	PDFDocuments     int             `json:"pdf_documents"`
-	ObservationCount int             `json:"observation_count"`
-	Filters          json.RawMessage `json:"filters"`
-	Scope            SourceScope     `json:"scope"`
-	Note             string          `json:"note"`
-}
-
-type SourceCount struct {
-	Domain string `json:"domain"`
-	Source string `json:"source"`
-	Engine string `json:"engine"`
-	Count  int    `json:"count"`
-}
-
-// Label returns the non-empty key of the count row.
-func (c SourceCount) Label() string {
-	switch {
-	case c.Domain != "":
-		return c.Domain
-	case c.Source != "":
-		return c.Source
-	default:
-		return c.Engine
-	}
-}
-
-type SourceScope struct {
-	IncludeMock      bool `json:"include_mock"`
-	IncludeSynthetic bool `json:"include_synthetic"`
-	Raw              bool `json:"raw"`
-}
-
-type Memory struct {
-	Object          string                     `json:"object"`
-	APIVersion      string                     `json:"api_version"`
-	GeneratedAt     string                     `json:"generated_at"`
-	Counts          map[string]int             `json:"counts"`
-	RecentNotes     []Note                     `json:"recent_notes"`
-	RecentRetrieval []RetrievalEntry           `json:"recent_retrieval"`
-	Search          map[string]json.RawMessage `json:"search"`
-	Skills          json.RawMessage            `json:"skills"`
-	SelfModel       json.RawMessage            `json:"self_model"`
-	EvidenceBalance map[string]int             `json:"evidence_balance"`
-}
-
 type MemorySearch struct {
 	Object      string             `json:"object"`
 	APIVersion  string             `json:"api_version"`
@@ -745,33 +481,6 @@ type MemorySearchItem struct {
 	Href       string   `json:"href"`
 }
 
-type Skills struct {
-	Object          string      `json:"object"`
-	Available       bool        `json:"available"`
-	Root            string      `json:"root"`
-	Items           []SkillItem `json:"items"`
-	Truncated       bool        `json:"truncated"`
-	SkippedSymlinks int         `json:"skipped_symlinks"`
-	Note            string      `json:"note"`
-}
-
-type SkillItem struct {
-	Name       string  `json:"name"`
-	Size       int64   `json:"size"`
-	ModifiedAt *string `json:"modified_at"`
-	Executable bool    `json:"executable"`
-}
-
-type SelfModel struct {
-	Object          string   `json:"object"`
-	APIVersion      string   `json:"api_version"`
-	GeneratedAt     string   `json:"generated_at"`
-	Available       bool     `json:"available"`
-	Implemented     bool     `json:"implemented"`
-	Reason          string   `json:"reason"`
-	ExpectedSources []string `json:"expected_sources"`
-}
-
 type Metrics struct {
 	Object      string          `json:"object"`
 	APIVersion  string          `json:"api_version"`
@@ -781,30 +490,4 @@ type Metrics struct {
 	Gochujang   json.RawMessage `json:"gochujang"`
 	Model       json.RawMessage `json:"model"`
 	Resources   json.RawMessage `json:"resources"`
-}
-
-type Graph struct {
-	Object              string         `json:"object"`
-	SessionID           *string        `json:"session_id"`
-	IncludeObservations bool           `json:"include_observations"`
-	Truncated           bool           `json:"truncated"`
-	Counts              map[string]any `json:"counts"`
-	Nodes               []GraphNode    `json:"nodes"`
-	Edges               []GraphEdge    `json:"edges"`
-}
-
-type GraphNode struct {
-	ID        string  `json:"id"`
-	Type      string  `json:"type"`
-	Label     string  `json:"label"`
-	SessionID *string `json:"session_id"`
-	CreatedAt string  `json:"created_at"`
-	Status    *string `json:"status"`
-	Href      string  `json:"href"`
-}
-
-type GraphEdge struct {
-	Source string `json:"source"`
-	Target string `json:"target"`
-	Type   string `json:"type"`
 }

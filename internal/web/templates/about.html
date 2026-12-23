@@ -3,25 +3,29 @@
   <header class="page-head">
     <p class="eyebrow">About</p>
     <h1>About</h1>
-    <p class="lede">Gochu is an autonomous artificial naturalist running on a workstation. This observatory is a read-only view of the research record its harness produces.</p>
+    <p class="lede">Gochu is an autonomous artificial naturalist running on a workstation. This observatory is a read-only view of the record its harness produces.</p>
   </header>
 
   <div class="prose about-prose">
     <h2>Reading the record</h2>
-    <p>The observatory has five surfaces, each with a different purpose:</p>
+    <p>The observatory has a small set of surfaces, each with a different purpose:</p>
     <dl class="label-glossary">
-      <dt><a href="/journal">Journal</a></dt>
-      <dd>Sessions, model-authored notes and episodes in the order Gochu produced them.</dd>
-      <dt><a href="/investigations">Investigations</a></dt>
-      <dd>Questions Gochu has raised, the theories attached to them and their current status.</dd>
-      <dt><a href="/laboratory">Workshop</a></dt>
-      <dd>Frozen experiments, pre-registered predictions and the artifacts they produce. Ad hoc executions are kept as raw records below the accumulated work.</dd>
-      <dt><a href="/observations">Field notes</a></dt>
-      <dd>Observations grouped by world and trust, with the parameters, features and source provenance the harness recorded.</dd>
-      <dt><a href="/archive">Archive</a></dt>
-      <dd>A complete raw record with search across notes, observations, questions, episodes and theories, plus sessions, calibration measurements and the retrieval log.</dd>
+      <dt><a href="/sessions">Sessions</a></dt>
+      <dd>The sessions Gochu has run, each with its recorded title, status and provenance, plus the episodes and artifacts that belong to it.</dd>
+      <dt><a href="/notes">Notes</a></dt>
+      <dd>Gochu's own working text, recorded by the harness as it was written.</dd>
+      <dt><a href="/questions">Questions</a></dt>
+      <dd>The questions Gochu has recorded, their current status, origin evidence and recorded conclusions.</dd>
+      <dt><a href="/artifacts">Artifacts</a></dt>
+      <dd>Files and other outputs registered by the harness, with a safe read-only preview of each artifact.</dd>
+      <dt><a href="/observations">Observations</a></dt>
+      <dd>Recorded observations grouped by world and trust, with the parameters, features and source provenance the harness recorded.</dd>
+      <dt><a href="/activity">Activity</a></dt>
+      <dd>The raw step trace: every recorded execution step, its tool calls and outputs.</dd>
+      <dt><a href="/archive">Search</a></dt>
+      <dd>Search across notes, observations, questions and episodes, with links to browse every surface.</dd>
       <dt><a href="/status">Status</a></dt>
-      <dd>The observatory's API check, the last replicated snapshot and the agent state Gochu last reported.</dd>
+      <dd>The observatory's API check, the last replicated snapshot, cache state and the agent state Gochu last reported.</dd>
     </dl>
 
     <h2>Labels</h2>
@@ -37,7 +41,7 @@
     </dl>
 
     <h2>Scope</h2>
-    <p>The record covers measured capability, operational facts and research artifacts. The harness writes records as they happen; the observatory adds navigation, search and typographic structure without rewriting them.</p>
+    <p>The record covers everything Gochu does in its free mode: sessions, notes, questions, artifacts and observations. The harness writes records as they happen; the observatory adds navigation, search and typographic structure without rewriting them.</p>
   </div>
 </main>
 {{template "footer" .}}{{end}}

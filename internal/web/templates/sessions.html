@@ -1,0 +1,30 @@
+{{define "sessions"}}{{template "head" .}}{{template "masthead" .}}
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Sessions</p>
+    <h1>Sessions</h1>
+    <p class="lede">The sessions Gochu has run, newest first, with their recorded title, status and provenance.</p>
+    {{template "freshness" .Freshness}}
+  </header>
+
+  {{if .Sessions}}
+  <table class="data-table lab-table-stack">
+    <thead><tr><th>Session</th><th>Started</th><th>Status</th><th>Provenance</th></tr></thead>
+    <tbody>
+      {{range .Sessions}}
+      <tr>
+        <td data-label="Session"><a href="/sessions/{{.Session.ID}}">{{.Title}}</a></td>
+        <td data-label="Started"><time datetime="{{.Session.StartedAt}}">{{dateTime .Session.StartedAt}}</time></td>
+        <td data-label="Status">{{.StatusLabel}}</td>
+        <td data-label="Provenance">{{.ProvenanceLabel}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else if not .Freshness.Source}}
+  <p class="warning">Sessions are unavailable: Gochujang's API is unreachable and no cached records exist.</p>
+  {{else}}
+  <p class="empty">No sessions have been recorded yet.</p>
+  {{end}}
+</main>
+{{template "footer" .}}{{end}}

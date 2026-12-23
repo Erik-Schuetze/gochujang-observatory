@@ -264,21 +264,6 @@ func (c *Client) Metrics(ctx context.Context) (Metrics, error) {
 	return v, c.getJSON(ctx, "metrics", nil, &v)
 }
 
-func (c *Client) SelfModel(ctx context.Context) (SelfModel, error) {
-	var v SelfModel
-	return v, c.getJSON(ctx, "self-model", nil, &v)
-}
-
-func (c *Client) Memory(ctx context.Context) (Memory, error) {
-	var v Memory
-	return v, c.getJSON(ctx, "memory", nil, &v)
-}
-
-func (c *Client) Skills(ctx context.Context) (Skills, error) {
-	var v Skills
-	return v, c.getJSON(ctx, "skills", nil, &v)
-}
-
 func (c *Client) MemorySearch(ctx context.Context, query string, kinds []string, limit int) (MemorySearch, error) {
 	q := url.Values{}
 	q.Set("q", query)
@@ -440,132 +425,6 @@ func (o QuestionQuery) Values() url.Values {
 	return q
 }
 
-type TheoryQuery struct {
-	ListOptions
-	SessionID  string
-	QuestionID string
-	Kind       string
-	ModelKind  string
-	Supersedes string
-	Q          string
-}
-
-func (o TheoryQuery) Values() url.Values {
-	q := url.Values{}
-	o.values(q)
-	set(q, "session_id", o.SessionID)
-	set(q, "question_id", o.QuestionID)
-	set(q, "kind", o.Kind)
-	set(q, "model_kind", o.ModelKind)
-	set(q, "supersedes", o.Supersedes)
-	set(q, "q", o.Q)
-	return q
-}
-
-type PredictionQuery struct {
-	ListOptions
-	SessionID   string
-	TheoryID    string
-	QuestionID  string
-	ErrorKind   string
-	Resolved    *bool
-	Heldout     *bool
-	IncludeMock *bool
-}
-
-func (o PredictionQuery) Values() url.Values {
-	q := url.Values{}
-	o.values(q)
-	set(q, "session_id", o.SessionID)
-	set(q, "theory_id", o.TheoryID)
-	set(q, "question_id", o.QuestionID)
-	set(q, "error_kind", o.ErrorKind)
-	setBool(q, "resolved", o.Resolved)
-	setBool(q, "heldout", o.Heldout)
-	setBool(q, "include_mock", o.IncludeMock)
-	return q
-}
-
-type RevisionQuery struct {
-	ListOptions
-	SessionID string
-	TheoryID  string
-}
-
-func (o RevisionQuery) Values() url.Values {
-	q := url.Values{}
-	o.values(q)
-	set(q, "session_id", o.SessionID)
-	set(q, "theory_id", o.TheoryID)
-	return q
-}
-
-type SurpriseQuery struct {
-	ListOptions
-	SessionID      string
-	PredictionID   string
-	Classification string
-}
-
-func (o SurpriseQuery) Values() url.Values {
-	q := url.Values{}
-	o.values(q)
-	set(q, "session_id", o.SessionID)
-	set(q, "prediction_id", o.PredictionID)
-	set(q, "classification", o.Classification)
-	return q
-}
-
-type ExperimentQuery struct {
-	ListOptions
-	SessionID    string
-	QuestionID   string
-	TheoryID     string
-	PredictionID string
-	Mode         string
-	Status       string
-	IncludeMock  *bool
-}
-
-func (o ExperimentQuery) Values() url.Values {
-	q := url.Values{}
-	o.values(q)
-	set(q, "session_id", o.SessionID)
-	set(q, "question_id", o.QuestionID)
-	set(q, "theory_id", o.TheoryID)
-	set(q, "prediction_id", o.PredictionID)
-	set(q, "mode", o.Mode)
-	set(q, "status", o.Status)
-	setBool(q, "include_mock", o.IncludeMock)
-	return q
-}
-
-type RunQuery struct {
-	ListOptions
-	ExperimentID string
-	Status       string
-	ExitCode     *int
-	Seed         *int64
-	IntentKey    string
-	IncludeMock  *bool
-}
-
-func (o RunQuery) Values() url.Values {
-	q := url.Values{}
-	o.values(q)
-	set(q, "experiment_id", o.ExperimentID)
-	set(q, "status", o.Status)
-	if o.ExitCode != nil {
-		q.Set("exit_code", strconv.Itoa(*o.ExitCode))
-	}
-	if o.Seed != nil {
-		q.Set("seed", strconv.FormatInt(*o.Seed, 10))
-	}
-	set(q, "intent_key", o.IntentKey)
-	setBool(q, "include_mock", o.IncludeMock)
-	return q
-}
-
 type EpisodeQuery struct {
 	ListOptions
 	SessionID   string
@@ -620,46 +479,6 @@ func (o ArtifactQuery) Values() url.Values {
 	return q
 }
 
-// SourceQuery scopes the /v1/sources aggregation. The flags are explicit so
-// archival callers can restore mock and synthetic observations.
-type SourceQuery struct {
-	IncludeMock      bool
-	IncludeSynthetic bool
-	Raw              bool
-	Limit            int
-}
-
-func (o SourceQuery) Values() url.Values {
-	q := url.Values{}
-	if o.IncludeMock {
-		q.Set("include_mock", "true")
-	}
-	if o.IncludeSynthetic {
-		q.Set("include_synthetic", "true")
-	}
-	if o.Raw {
-		q.Set("raw", "true")
-	}
-	if o.Limit > 0 {
-		q.Set("limit", strconv.Itoa(o.Limit))
-	}
-	return q
-}
-
-type RetrievalQuery struct {
-	ListOptions
-	SessionID string
-	Query     string
-}
-
-func (o RetrievalQuery) Values() url.Values {
-	q := url.Values{}
-	o.values(q)
-	set(q, "session_id", o.SessionID)
-	set(q, "query", o.Query)
-	return q
-}
-
 // ------------------------------------------------------------------- methods
 
 func (c *Client) Sessions(ctx context.Context, o SessionQuery) (Page[Session], error) {
@@ -710,98 +529,8 @@ func (c *Client) Question(ctx context.Context, id string) (Question, error) {
 	return v, c.getJSON(ctx, "questions/"+url.PathEscape(id), nil, &v)
 }
 
-func (c *Client) Thread(ctx context.Context, id string) (Thread, error) {
-	var v Thread
-	if err := validID(id); err != nil {
-		return v, err
-	}
-	return v, c.getJSON(ctx, "questions/"+url.PathEscape(id)+"/thread", nil, &v)
-}
-
-func (c *Client) Threads(ctx context.Context, o ListOptions) (Page[ThreadSummary], error) {
-	q := url.Values{}
-	o.values(q)
-	return getList[ThreadSummary](c, ctx, "threads", q)
-}
-
 // Sources fetches the read-only observation-provenance aggregate. An older API
 // that does not serve the endpoint returns 404; callers treat that as dormant.
-func (c *Client) Sources(ctx context.Context, o SourceQuery) (SourceBreakdown, error) {
-	var v SourceBreakdown
-	return v, c.getJSON(ctx, "sources", o.Values(), &v)
-}
-
-func (c *Client) Theories(ctx context.Context, o TheoryQuery) (Page[Theory], error) {
-	return getList[Theory](c, ctx, "theories", o.Values())
-}
-
-func (c *Client) Theory(ctx context.Context, id string) (Theory, error) {
-	var v Theory
-	if err := validID(id); err != nil {
-		return v, err
-	}
-	return v, c.getJSON(ctx, "theories/"+url.PathEscape(id), nil, &v)
-}
-
-func (c *Client) Predictions(ctx context.Context, o PredictionQuery) (Page[Prediction], error) {
-	return getList[Prediction](c, ctx, "predictions", o.Values())
-}
-
-func (c *Client) Prediction(ctx context.Context, id string) (Prediction, error) {
-	var v Prediction
-	if err := validID(id); err != nil {
-		return v, err
-	}
-	return v, c.getJSON(ctx, "predictions/"+url.PathEscape(id), nil, &v)
-}
-
-func (c *Client) Revisions(ctx context.Context, o RevisionQuery) (Page[Revision], error) {
-	return getList[Revision](c, ctx, "revisions", o.Values())
-}
-
-func (c *Client) Revision(ctx context.Context, id string) (Revision, error) {
-	var v Revision
-	if err := validID(id); err != nil {
-		return v, err
-	}
-	return v, c.getJSON(ctx, "revisions/"+url.PathEscape(id), nil, &v)
-}
-
-func (c *Client) Surprises(ctx context.Context, o SurpriseQuery) (Page[Surprise], error) {
-	return getList[Surprise](c, ctx, "surprises", o.Values())
-}
-
-func (c *Client) Surprise(ctx context.Context, id string) (Surprise, error) {
-	var v Surprise
-	if err := validID(id); err != nil {
-		return v, err
-	}
-	return v, c.getJSON(ctx, "surprises/"+url.PathEscape(id), nil, &v)
-}
-
-func (c *Client) Experiments(ctx context.Context, o ExperimentQuery) (Page[Experiment], error) {
-	return getList[Experiment](c, ctx, "experiments", o.Values())
-}
-
-func (c *Client) Experiment(ctx context.Context, id string) (Experiment, error) {
-	var v Experiment
-	if err := validID(id); err != nil {
-		return v, err
-	}
-	return v, c.getJSON(ctx, "experiments/"+url.PathEscape(id), nil, &v)
-}
-
-func (c *Client) ExperimentRuns(ctx context.Context, o RunQuery) (Page[ExperimentRun], error) {
-	return getList[ExperimentRun](c, ctx, "experiment-runs", o.Values())
-}
-
-func (c *Client) ExperimentRun(ctx context.Context, id string) (ExperimentRun, error) {
-	var v ExperimentRun
-	if err := validID(id); err != nil {
-		return v, err
-	}
-	return v, c.getJSON(ctx, "experiment-runs/"+url.PathEscape(id), nil, &v)
-}
 
 func (c *Client) Episodes(ctx context.Context, o EpisodeQuery) (Page[Episode], error) {
 	return getList[Episode](c, ctx, "episodes", o.Values())
@@ -825,10 +554,6 @@ func (c *Client) Note(ctx context.Context, id string) (Note, error) {
 		return v, err
 	}
 	return v, c.getJSON(ctx, "notes/"+url.PathEscape(id), nil, &v)
-}
-
-func (c *Client) RetrievalLog(ctx context.Context, o RetrievalQuery) (Page[RetrievalEntry], error) {
-	return getList[RetrievalEntry](c, ctx, "retrieval-log", o.Values())
 }
 
 func (c *Client) Artifacts(ctx context.Context, o ArtifactQuery) (Page[Artifact], error) {

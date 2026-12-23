@@ -3,7 +3,6 @@ package web
 import (
 	"net/http"
 	"sort"
-	"strings"
 
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/cache"
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
@@ -12,14 +11,15 @@ import (
 
 // ------------------------------------------------------------------- home
 
-// HomePage is the exhibition front page. It deliberately carries only the
-// records that belong in public view: selected outcomes, notebook entries and
-// open investigations. Operational counts live on Status.
+// HomePage is the free-mode overview: recent sessions, artifacts and notes,
+// open questions and recent observations, alongside live freshness and ops.
 type HomePage struct {
 	Base
-	Exhibition     []Entry
-	Notebook       []Entry
-	Investigations []gochujang.Question
+	Sessions     []SessionRow
+	Artifacts    []gochujang.Artifact
+	Notes        []NoteRow
+	Questions    []QuestionListItem
+	Observations []gochujang.Observation
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
@@ -27,15 +27,14 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	var (
-		current     gochujang.Current
-		cmeta       cache.Meta
-		health      *gochujang.Health
-		sessions    []gochujang.Session
-		episodes    []gochujang.Episode
-		notes       []gochujang.Note
-		questions   []gochujang.Question
-		experiments []gochujang.Experiment
-		theories    []gochujang.Theory
+		current      gochujang.Current
+		cmeta        cache.Meta
+		health       *gochujang.Health
+		sessions     []gochujang.Session
+		artifacts    []gochujang.Artifact
+		notes        []gochujang.Note
+		questions    []gochujang.Question
+		observations []gochujang.Observation
 	)
 
 	g, gctx := errgroup.WithContext(ctx)
@@ -52,16 +51,16 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadSessions(gctx, gochujang.SessionQuery{ListOptions: gochujang.ListOptions{Limit: 500}})
+		v, _, err := s.loadSessions(gctx, gochujang.SessionQuery{ListOptions: gochujang.ListOptions{Limit: 24}})
 		if err == nil {
 			sessions = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadEpisodes(gctx, gochujang.EpisodeQuery{ListOptions: gochujang.ListOptions{Limit: 24}})
+		v, _, err := s.loadArtifacts(gctx, gochujang.ArtifactQuery{ListOptions: gochujang.ListOptions{Limit: 24}})
 		if err == nil {
-			episodes = v.Items
+			artifacts = v.Items
 		}
 		return nil
 	})
@@ -73,136 +72,90 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadQuestions(gctx, gochujang.QuestionQuery{ListOptions: gochujang.ListOptions{Limit: 24}})
+		v, _, err := s.loadQuestions(gctx, gochujang.QuestionQuery{ListOptions: gochujang.ListOptions{Limit: 200}})
 		if err == nil {
 			questions = v.Items
 		}
 		return nil
 	})
 	g.Go(func() error {
-		v, _, err := s.loadExperiments(gctx, gochujang.ExperimentQuery{ListOptions: gochujang.ListOptions{Limit: 12}})
+		v, _, err := s.loadObservations(gctx, gochujang.ObservationQuery{ListOptions: gochujang.ListOptions{Limit: 24}})
 		if err == nil {
-			experiments = v.Items
-		}
-		return nil
-	})
-	g.Go(func() error {
-		v, _, err := s.loadTheories(gctx, gochujang.TheoryQuery{ListOptions: gochujang.ListOptions{Limit: 12}})
-		if err == nil {
-			theories = v.Items
+			observations = v.Items
 		}
 		return nil
 	})
 	_ = g.Wait()
 
-	smap := make(map[string]gochujang.Session, len(sessions))
-	for _, v := range sessions {
-		smap[v.ID] = v
-	}
-
-	exhibition := homeExhibition(episodes, experiments, smap)
-	notebook := homeNotebook(episodes, notes, theories, smap, exhibition)
-	investigations := homeInvestigations(questions, smap)
-
-	base := s.base(r, "/", "Observatory — gochujang.", "Selected work and recent notebook entries from Gochu's research record.")
+	base := s.base(r, "/", "Observatory — gochujang.", "Recent sessions, artifacts, notes, questions and observations from Gochu's free-mode record.")
 	base.Freshness = s.freshness(ctx, cmeta)
 	base.Ops = BuildOps(health, &current, base.Freshness)
 
 	s.render(w, r, "home", HomePage{
-		Base:           base,
-		Exhibition:     exhibition,
-		Notebook:       notebook,
-		Investigations: investigations,
+		Base:         base,
+		Sessions:     homeSessions(sessions),
+		Artifacts:    homeArtifacts(artifacts),
+		Notes:        homeNotes(notes),
+		Questions:    homeOpenQuestions(questions),
+		Observations: homeObservations(observations),
 	})
 }
 
-// realEntry reports whether a record came from a real research session. Mock
-// and calibration runs are plumbing or instrument tests, not exhibition work.
-func realEntry(e Entry) bool {
-	return strings.EqualFold(e.Provenance, "real")
+func homeSessions(items []gochujang.Session) []SessionRow {
+	rows := sessionRows(items)
+	if len(rows) > 6 {
+		rows = rows[:6]
+	}
+	return rows
 }
 
-func isBookkeepingEpisode(e Entry) bool {
-	if e.HarnessGenerated || HasTag(e.Tags, "mock") || HasTag(e.Tags, "harness-test") {
-		return true
-	}
-	return strings.EqualFold(e.Outcome, "incomplete") && strings.Contains(strings.ToLower(e.Title), "checkpoint")
-}
-
-func homeExhibition(episodes []gochujang.Episode, experiments []gochujang.Experiment, sessions map[string]gochujang.Session) []Entry {
-	var items []Entry
-	for _, e := range entriesFromEpisodes(episodes, sessions) {
-		if !realEntry(e) || isBookkeepingEpisode(e) || strings.TrimSpace(e.Outcome) == "" {
-			continue
-		}
-		items = append(items, e)
-	}
-	for _, e := range entriesFromExperiments(experiments, sessions) {
-		if !realEntry(e) || e.Body == "" || strings.HasPrefix(e.Body, KindLabel("confirmatory")) || strings.HasPrefix(e.Body, KindLabel("exploratory")) {
-			continue
-		}
-		items = append(items, e)
-	}
-	sort.SliceStable(items, func(i, j int) bool {
-		return ParseTime(items[i].Time).After(ParseTime(items[j].Time))
+func homeArtifacts(items []gochujang.Artifact) []gochujang.Artifact {
+	sorted := append([]gochujang.Artifact(nil), items...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		return ParseTime(sorted[i].CreatedAt).After(ParseTime(sorted[j].CreatedAt))
 	})
-	if len(items) > 3 {
-		items = items[:3]
+	if len(sorted) > 6 {
+		sorted = sorted[:6]
 	}
-	return items
+	return sorted
 }
 
-func homeNotebook(episodes []gochujang.Episode, notes []gochujang.Note, theories []gochujang.Theory, sessions map[string]gochujang.Session, exhibition []Entry) []Entry {
-	shown := make(map[string]bool, len(exhibition))
-	for _, e := range exhibition {
-		shown[e.ID] = true
+func homeNotes(items []gochujang.Note) []NoteRow {
+	rows := noteRows(items)
+	if len(rows) > 6 {
+		rows = rows[:6]
 	}
-	var items []Entry
-	for _, e := range entriesFromNotes(notes, sessions) {
-		if realEntry(e) {
-			items = append(items, e)
-		}
-	}
-	for _, e := range entriesFromEpisodes(episodes, sessions) {
-		if !realEntry(e) || isBookkeepingEpisode(e) || shown[e.ID] {
-			continue
-		}
-		items = append(items, e)
-	}
-	for _, e := range entriesFromTheories(theories, sessions) {
-		if realEntry(e) {
-			items = append(items, e)
-		}
-	}
-	sort.SliceStable(items, func(i, j int) bool {
-		return ParseTime(items[i].Time).After(ParseTime(items[j].Time))
-	})
-	if len(items) > 6 {
-		items = items[:6]
-	}
-	return items
+	return rows
 }
 
-func homeInvestigations(questions []gochujang.Question, sessions map[string]gochujang.Session) []gochujang.Question {
-	var items []gochujang.Question
-	for _, q := range questions {
-		if q.Status != "open" || (q.Kind != "formal" && q.Kind != "exploratory") {
-			continue
+func homeOpenQuestions(items []gochujang.Question) []QuestionListItem {
+	var open []gochujang.Question
+	for _, q := range items {
+		if q.Status == "open" {
+			open = append(open, q)
 		}
-		if q.SessionID == nil {
-			continue
-		}
-		sess, ok := sessions[*q.SessionID]
-		if !ok || !strings.EqualFold(sess.Provenance, "real") {
-			continue
-		}
-		items = append(items, q)
 	}
-	sort.SliceStable(items, func(i, j int) bool {
-		return ParseTime(items[i].CreatedAt).After(ParseTime(items[j].CreatedAt))
+	sort.SliceStable(open, func(i, j int) bool {
+		return ParseTime(open[i].CreatedAt).After(ParseTime(open[j].CreatedAt))
 	})
-	if len(items) > 3 {
-		items = items[:3]
+	if len(open) > 6 {
+		open = open[:6]
 	}
-	return items
+	groups := groupQuestions(open, nil)
+	var out []QuestionListItem
+	for _, g := range groups {
+		out = append(out, g.Items...)
+	}
+	return out
+}
+
+func homeObservations(items []gochujang.Observation) []gochujang.Observation {
+	sorted := append([]gochujang.Observation(nil), items...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		return ParseTime(sorted[i].CreatedAt).After(ParseTime(sorted[j].CreatedAt))
+	})
+	if len(sorted) > 6 {
+		sorted = sorted[:6]
+	}
+	return sorted
 }
