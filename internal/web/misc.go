@@ -33,6 +33,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	var questions []gochujang.Question
 	var obs []gochujang.Observation
 	var artifacts []gochujang.Artifact
+	var closing *modelClosing
 	var activity []gochujang.Step
 	includeMock := true
 	includeSynthetic := true
@@ -70,6 +71,24 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	g.Go(func() error {
 		if v, _, err := s.loadActivity(gctx, gochujang.ActivityQuery{SessionID: id, ListOptions: gochujang.ListOptions{Limit: 20, Order: "desc"}, IncludeMock: &includeMock}); err == nil {
 			activity = v.Items
+			// Activity lists omit detail. Fetch just the terminal step and
+			// check its identity in case the replica changed between reads.
+			f := freeSession(sess)
+			if f != nil && (f.Record.End == "finish" || f.Record.End == "text_stop") {
+				for i, item := range activity {
+					if item.N != sess.LastStep || item.SessionID != sess.ID {
+						continue
+					}
+					step, _, err := s.loadStep(gctx, item.ID)
+					if err == nil && step.ID == item.ID {
+						closing = closingFromStep(sess, f.Record.End, step)
+						if closing != nil {
+							activity[i] = step
+						}
+					}
+					break
+				}
+			}
 		}
 		return nil
 	})
@@ -81,7 +100,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	heading := sessionDisplayTitle(sess, episodes)
 	base := s.base(r, "/sessions/"+id, heading+" — gochujang.", "A recorded Gochujang session.")
 	base.Freshness = s.freshness(ctx, meta)
-	s.render(w, r, "session", SessionPage{Base: base, Heading: heading, Session: sess, Episodes: episodes, Notes: notes, Questions: questions, Observations: obs, Artifacts: artifacts, Activity: activity})
+	s.render(w, r, "session", SessionPage{Base: base, Heading: heading, Session: sess, Episodes: episodes, Notes: notes, Questions: questions, Observations: obs, Artifacts: artifacts, Activity: activity, Closing: closing})
 }
 
 func (s *Server) sessionRaw(w http.ResponseWriter, r *http.Request) {
@@ -182,6 +201,7 @@ type SessionPage struct {
 	Observations []gochujang.Observation
 	Artifacts    []gochujang.Artifact
 	Activity     []gochujang.Step
+	Closing      *modelClosing
 }
 
 type EpisodePage struct {

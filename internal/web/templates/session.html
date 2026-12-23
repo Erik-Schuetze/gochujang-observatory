@@ -28,6 +28,13 @@
         {{if .Record.ToolErrors}}<p class="small">{{plural .Record.ToolErrors "tool call returned an error" "tool calls returned errors"}}. Counts include failed attempts.</p>{{end}}
         <p class="entry-meta">{{plural .Record.ModelCalls "model response" "model responses"}} · {{numP .Record.ModelSeconds 1}} s across returned responses · {{if .Record.CompletionEstimated}}about {{end}}{{plural .Record.CompletionTokens "generated token" "generated tokens"}}</p>
       </section>
+      {{with $.Closing}}
+      <section class="section">
+        <div class="section-head"><h2>{{.Label}}</h2><a class="quiet-link" href="/activity/{{.StepID}}">Recorded step →</a></div>
+        <p class="entry-kicker">Model output · session ended</p>
+        <pre class="console model-text">{{.Text}}</pre>
+      </section>
+      {{end}}
       {{with .Record.Board}}
       <section class="section">
         <div class="section-head"><h2>History {{.Seat}} · turn {{.PairTurn}}</h2><span class="count">{{.Social}}</span></div>
@@ -182,6 +189,7 @@
         {{with .Context.WindowIndex}}<div><dt>Session in this run</dt><dd>{{.}}</dd></div>{{end}}
         {{with .Context.WindowID}}<div><dt>Run</dt><dd class="mono">{{.}}</dd></div>{{end}}
         {{with .Context.Framing}}<div><dt>Prompt</dt><dd>{{humanize .}}</dd></div>{{end}}
+        {{with .Context.Opening}}<div><dt>Opening</dt><dd>{{humanize .}}</dd></div>{{end}}
         {{with .Context.ToolProfile}}<div><dt>Tools</dt><dd>{{humanize .}}</dd></div>{{end}}
         {{with .Context.Effort}}<div><dt>Reasoning effort</dt><dd>{{.}}</dd></div>{{end}}
         {{end}}

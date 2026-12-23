@@ -99,6 +99,7 @@ type freeView struct {
 		WindowID    string `json:"window_id"`
 		WindowIndex int    `json:"window_index"`
 		Framing     string `json:"framing"`
+		Opening     string `json:"opening"`
 		ToolProfile string `json:"tool_profile"`
 		Effort      string `json:"effort"`
 	} `json:"context"`
@@ -122,6 +123,49 @@ func freeSession(s gochujang.Session) *freeView {
 		}
 	}
 	return &v
+}
+
+type modelClosing struct {
+	StepID int64
+	Label  string
+	Text   string
+}
+
+// A statement about waiting is model output. Only the harness end code
+// describes whether this session is over. Never fall back to reasoning.
+func closingFromStep(s gochujang.Session, end string, step gochujang.Step) *modelClosing {
+	if s.Status != "finished" || step.SessionID != s.ID || step.N != s.LastStep ||
+		step.ID <= 0 || step.Status != "completed" {
+		return nil
+	}
+	var d struct {
+		Response string `json:"response_kind"`
+		Content  string `json:"content"`
+		Failed   *bool  `json:"tool_failed"`
+		Args     string `json:"args"`
+	}
+	if json.Unmarshal(step.Detail, &d) != nil {
+		return nil
+	}
+	c := &modelClosing{StepID: step.ID}
+	switch {
+	case end == "text_stop" && step.Phase == "model" && step.Kind == "chat" && d.Response == "text_stop":
+		c.Label, c.Text = "Final text", d.Content
+	case end == "finish" && step.Phase == "action" && step.Kind == "finish" && d.Failed != nil && !*d.Failed:
+		var args struct {
+			Reason string `json:"reason"`
+		}
+		if json.Unmarshal([]byte(d.Args), &args) != nil {
+			return nil
+		}
+		c.Label, c.Text = "Reason given to finish", args.Reason
+	default:
+		return nil
+	}
+	if strings.TrimSpace(c.Text) == "" {
+		return nil
+	}
+	return c
 }
 
 func (r freeRecord) Activity() string {

@@ -26,7 +26,7 @@
         <li>
           <a href="/sessions/{{.Session.ID}}">{{.Title}}</a>
           <span class="entry-meta">{{.StatusLabel}} · <time datetime="{{.Session.StartedAt}}">{{dateShort .Session.StartedAt}}</time></span>
-          {{with freeSession .Session}}<p class="small">{{with .Record.Board}}History {{.Seat}} · {{.Social}} · turn {{.PairTurn}} · {{end}}{{with .Record.Habitat}}{{.Kind}} · {{end}}{{with .Record.Background}}jobs {{.Mode}} · {{end}}{{with .Record.History}}{{if .Complete}}{{.Encountered}} starting files read or run · {{else}}file comparison incomplete · {{end}}{{end}}{{.Record.Activity}}{{if .Record.ToolErrors}} · {{plural .Record.ToolErrors "tool error" "tool errors"}}{{end}}</p>{{end}}
+          {{with freeSession .Session}}<p class="small">{{if eq .Context.Opening "unattended"}}Unattended start · {{end}}{{with .Record.Board}}History {{.Seat}} · {{.Social}} · turn {{.PairTurn}} · {{end}}{{with .Record.Habitat}}{{.Kind}} · {{end}}{{with .Record.Background}}jobs {{.Mode}} · {{end}}{{with .Record.History}}{{if .Complete}}{{.Encountered}} starting files read or run · {{else}}file comparison incomplete · {{end}}{{end}}{{.Record.Activity}}{{if .Record.ToolErrors}} · {{plural .Record.ToolErrors "tool error" "tool errors"}}{{end}}</p>{{end}}
         </li>
         {{end}}
       </ul>

@@ -235,3 +235,49 @@ func TestFreeStudySession(t *testing.T) {
 		t.Fatal("showed a failed post")
 	}
 }
+
+func TestFreeClosingUsesOnlyTheTerminalStep(t *testing.T) {
+	mode := "free"
+	s := gochujang.Session{
+		ID: "S-3333333333333333", Mode: &mode, Status: "finished", LastStep: 13,
+		Config: json.RawMessage(`{"context":{"framing":"minimal","opening":"unattended"},
+			"free_record":{"version":1,"end":"finish","actions":{"finish":1}}}`),
+	}
+	step := gochujang.Step{
+		ID: 121, SessionID: s.ID, N: 13, Phase: "action", Kind: "finish", Status: "completed",
+		Detail: json.RawMessage(`{"tool_failed":false,"args":"{\"reason\":\"Awaiting <input>.\"}"}`),
+	}
+	c := closingFromStep(s, "finish", step)
+	if c == nil || c.Text != "Awaiting <input>." || c.StepID != 121 {
+		t.Fatal("lost model-supplied finish reason")
+	}
+	page := SessionPage{
+		Base:    newBase("/sessions/"+s.ID, "test", "desc", "test", "abc", "test"),
+		Session: s,
+		Heading: "Survey",
+		Closing: c,
+	}
+	var buf bytes.Buffer
+	if err := testServer(t).templates.ExecuteTemplate(&buf, "session", page); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Awaiting &lt;input&gt;.", "session ended", "/activity/121", "unattended"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+	step.Phase, step.Kind = "model", "chat"
+	step.Detail = json.RawMessage(`{"response_kind":"text_stop","content":"Done.","reasoning_excerpt":"private"}`)
+	if note := closingFromStep(s, "text_stop", step); note == nil || note.Text != "Done." {
+		t.Fatal("expected only the final visible reply")
+	}
+	step.N--
+	if closingFromStep(s, "text_stop", step) != nil {
+		t.Fatal("used an earlier step")
+	}
+	step.N++
+	step.SessionID = "S-4444444444444444"
+	if closingFromStep(s, "text_stop", step) != nil {
+		t.Fatal("used another session's text")
+	}
+}
