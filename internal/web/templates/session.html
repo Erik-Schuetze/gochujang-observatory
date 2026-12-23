@@ -23,6 +23,30 @@
         {{if .Record.ToolErrors}}<p class="small">{{plural .Record.ToolErrors "tool call returned an error" "tool calls returned errors"}}. Counts include failed attempts.</p>{{end}}
         <p class="entry-meta">{{plural .Record.ModelCalls "model response" "model responses"}} · {{numP .Record.ModelSeconds 1}} s across returned responses · {{if .Record.CompletionEstimated}}about {{end}}{{plural .Record.CompletionTokens "generated token" "generated tokens"}}</p>
       </section>
+      {{with .Record.Board}}
+      <section class="section">
+        <div class="section-head"><h2>History {{.Seat}} · turn {{.PairTurn}}</h2><span class="count">{{.Social}}</span></div>
+        {{if eq .Social "shared"}}<p>Two separate workspaces alternate on one model. Both have access to this local board.</p>
+        {{else if eq .Social "private"}}<p>Only this history can retrieve these entries. The published step log is still visible to people.</p>
+        {{else if eq .Social "replay"}}<p>Entries from the other history come from a frozen board. New posts stay on this history’s own pad.</p>{{end}}
+        <p>{{plural .Reads "successful lookup" "successful lookups"}} · {{plural .Posts "stored post" "stored posts"}} · {{plural .OtherEntries "distinct entry returned from the other history" "distinct entries returned from the other history"}}</p>
+        {{if .OtherEntries}}<p>{{plural .PostsAfterOther "post followed" "posts followed"}} a later model turn with peer text available. This sequence alone cannot establish a reply.</p>{{end}}
+        {{if .Previous}}<p><a href="/sessions/{{.Previous}}">Previous turn in this pair →</a></p>{{end}}
+        {{if .Sources}}<p class="small">Sessions whose entries were returned</p>
+        <ul class="plain-list">{{range .Sources}}<li><a href="/sessions/{{.}}">{{shortID .}}</a></li>{{end}}</ul>{{end}}
+        {{if .SourceSHA256}}<details><summary>Frozen board SHA-256</summary><pre>{{.SourceSHA256}}</pre></details>{{end}}
+        {{if .Posts}}
+        <p class="entry-kicker">Posts in the loaded steps</p>
+        {{range $.Activity}}{{if boardPost .}}
+        <article class="record-note">
+          <a class="quiet-link" href="/activity/{{.ID}}">Step {{.N}} · model-authored</a>
+          <pre class="console model-text">{{boardPost .}}</pre>
+        </article>
+        {{end}}{{end}}
+        <p class="small"><a href="/activity?session_id={{$.Session.ID}}">View all session steps →</a></p>
+        {{end}}
+      </section>
+      {{end}}
       {{with .Record.Habitat}}
       <section class="section">
         <div class="section-head"><h2>Workspace</h2><span class="count">{{.Kind}}</span></div>
@@ -58,6 +82,9 @@
         {{if eq .Mode "delayed"}}<p class="small">Simulated wait. Results are withheld for {{.Delay}} seconds after computation.</p>{{else if eq .Mode "immediate"}}<p class="small">Immediate control. Computation finishes before the handle is returned.</p>{{else}}<p class="small">One isolated calculation can run while the model responds.</p>{{end}}
         {{if .Started}}
         <p>{{plural .Started "job started" "jobs started"}} · {{.Collected}} collected · {{.Cancelled}} cancelled by tool</p>
+        {{if or .ReadyBeforeTurn .ReadyDuringTurn .PendingAfterTurn .NoLaterTurn}}
+        <p class="small">First subsequent response per job · {{.ReadyBeforeTurn}} ready before inference · {{.ReadyDuringTurn}} ready during inference · {{.PendingAfterTurn}} still pending on return · {{.NoLaterTurn}} without another response</p>
+        {{end}}
         <p>{{plural .TurnsPending "model turn began" "model turns began"}} with a pending result. It was still pending at the end of {{plural .DecisionsPending "turn" "turns"}}.</p>
         <p>{{.Polls}} status checks · {{.Waits}} blocking waits · {{.OtherCalls}} other tool attempts while pending</p>
         <p class="entry-meta">At session close · {{.StoppedPending}} pending · {{.Discarded}} ready but uncollected · {{.Failed}} known failures overall</p>

@@ -13,7 +13,7 @@
     <tbody>
       {{range .Sessions}}
       <tr>
-        <td data-label="Session"><a href="/sessions/{{.Session.ID}}">{{.Title}}</a>{{with freeSession .Session}}<p class="small">{{with .Record.Habitat}}{{.Kind}} · {{end}}{{.Record.Activity}}{{if .Record.ToolErrors}} · {{plural .Record.ToolErrors "tool error" "tool errors"}}{{end}}</p>{{end}}</td>
+        <td data-label="Session"><a href="/sessions/{{.Session.ID}}">{{.Title}}</a>{{with freeSession .Session}}<p class="small">{{with .Record.Board}}History {{.Seat}} · {{.Social}} · turn {{.PairTurn}} · {{end}}{{with .Record.Habitat}}{{.Kind}} · {{end}}{{with .Record.Background}}jobs {{.Mode}} · {{end}}{{with .Record.History}}{{if .Complete}}{{.Encountered}} starting files read or run · {{else}}file comparison incomplete · {{end}}{{end}}{{.Record.Activity}}{{if .Record.ToolErrors}} · {{plural .Record.ToolErrors "tool error" "tool errors"}}{{end}}</p>{{end}}</td>
         <td data-label="Started"><time datetime="{{.Session.StartedAt}}">{{dateTime .Session.StartedAt}}</time></td>
         <td data-label="Status">{{.StatusLabel}}</td>
         <td data-label="Provenance">{{.ProvenanceLabel}}</td>

@@ -746,6 +746,7 @@ func FuncMap(md *markdown.Renderer) template.FuncMap {
 			return sessionDisplayTitle(s, nil)
 		},
 		"freeSession": freeSession,
+		"boardPost":   boardPost,
 		"sessState":   sessionState,
 		"stepOutcome": stepOutcome,
 		"truncate":    Truncate,

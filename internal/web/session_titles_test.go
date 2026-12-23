@@ -195,3 +195,43 @@ func TestFreeSessionEvidence(t *testing.T) {
 		t.Fatal("unsupported or inconsistent record attributed a live state")
 	}
 }
+
+func TestFreeStudySession(t *testing.T) {
+	srv := testServer(t)
+	mode := "free"
+	s := gochujang.Session{
+		ID: "S-2222222222222222", Mode: &mode, Status: "finished",
+		Config: json.RawMessage(`{"free_record":{"version":1,"end":"finish",
+			"actions":{"board_post":1,"job_start":1},
+			"habitat":{"kind":"shelf","initial_files":5},
+			"history":{"complete":true,"starting":5,"encountered":1,
+				"links":[{"previous":"S-1111111111111111","read":5}]},
+			"background":{"mode":"delayed","delay_s":30,"started":1},
+			"board":{"social":"shared","seat":"B","pair_turn":2,"posts":1,
+				"other_entries":1,"sources":["S-1111111111111111"]}}}`),
+	}
+	step := gochujang.Step{
+		ID: 77, N: 7, Phase: "action", Kind: "board_post", Status: "completed",
+		Detail: json.RawMessage(`{"tool_failed":false,"args":"{\"text\":\"<b>hello</b>\"}"}`),
+	}
+	page := SessionPage{
+		Base:     newBase("/sessions/"+s.ID, "test", "desc", "test", "abc", "test"),
+		Session:  s,
+		Heading:  "Session",
+		Activity: []gochujang.Step{step},
+	}
+	var buf bytes.Buffer
+	if err := srv.templates.ExecuteTemplate(&buf, "session", page); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"shelf", "read at step 5", "Simulated wait", "History B",
+		"/sessions/S-1111111111111111", "1 post attempt", "&lt;b&gt;hello&lt;/b&gt;"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+	step.Detail = json.RawMessage(`{"tool_failed":true,"args":"{\"text\":\"hidden\"}"}`)
+	if boardPost(step) != "" {
+		t.Fatal("showed a failed post")
+	}
+}

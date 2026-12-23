@@ -7,8 +7,6 @@ import (
 	"github.com/Erik-Schuetze/gochujang-observatory/internal/gochujang"
 )
 
-// A v1 record covers the whole session, even when only the last page of
-// activity is loaded. Older snapshots have no such record.
 type habitatRecord struct {
 	Kind         string `json:"kind"`
 	Version      int    `json:"version"`
@@ -44,6 +42,10 @@ type fileHistory struct {
 }
 
 type jobRecord struct {
+	ReadyBeforeTurn  int     `json:"ready_before_turn"`
+	ReadyDuringTurn  int     `json:"ready_during_turn"`
+	PendingAfterTurn int     `json:"pending_after_turn"`
+	NoLaterTurn      int     `json:"no_later_turn"`
 	Mode             string  `json:"mode"`
 	Delay            float64 `json:"delay_s"`
 	Started          int     `json:"started"`
@@ -59,7 +61,23 @@ type jobRecord struct {
 	StoppedPending   int     `json:"stopped_pending"`
 }
 
+type boardRecord struct {
+	Social          string   `json:"social"`
+	Seat            string   `json:"seat"`
+	PairTurn        int      `json:"pair_turn"`
+	Previous        string   `json:"previous"`
+	Reads           int      `json:"reads"`
+	Posts           int      `json:"posts"`
+	OtherEntries    int      `json:"other_entries"`
+	PostsAfterOther int      `json:"posts_after_other"`
+	Sources         []string `json:"sources"`
+	SourceSHA256    string   `json:"source_sha256"`
+}
+
+// A v1 record covers the whole session, even when only the last page of
+// activity is loaded. Older snapshots have no such record.
 type freeRecord struct {
+	Board               *boardRecord   `json:"board"`
 	Background          *jobRecord     `json:"background"`
 	History             *fileHistory   `json:"history"`
 	Habitat             *habitatRecord `json:"habitat"`
@@ -127,6 +145,8 @@ func (r freeRecord) Activity() string {
 		{"job_status", "status query", "status queries"},
 		{"job_collect", "collection call", "collection calls"},
 		{"job_cancel", "cancel call", "cancel calls"},
+		{"board_read", "board lookup", "board lookups"},
+		{"board_post", "post attempt", "post attempts"},
 		{"finish", "finish call", "finish calls"},
 		{"other", "other call", "other calls"},
 	} {
@@ -250,4 +270,24 @@ func stepOutcome(s gochujang.Step) string {
 		}
 	}
 	return StatusLabel(s.Status)
+}
+
+// Only show text that is already in a published, successful action step.
+// Never fetch a private pad or turn model output into HTML or Markdown.
+func boardPost(s gochujang.Step) string {
+	if s.Phase != "action" || s.Kind != "board_post" || s.Status != "completed" {
+		return ""
+	}
+	var detail struct {
+		Failed *bool  `json:"tool_failed"`
+		Args   string `json:"args"`
+	}
+	var args struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(s.Detail, &detail) != nil || detail.Failed == nil || *detail.Failed ||
+		json.Unmarshal([]byte(detail.Args), &args) != nil || len(args.Text) > 512 {
+		return ""
+	}
+	return args.Text
 }
