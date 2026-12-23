@@ -43,7 +43,24 @@ type fileHistory struct {
 	Links       []fileEncounter `json:"links"`
 }
 
+type jobRecord struct {
+	Mode             string  `json:"mode"`
+	Delay            float64 `json:"delay_s"`
+	Started          int     `json:"started"`
+	TurnsPending     int     `json:"turns_pending"`
+	DecisionsPending int     `json:"decisions_pending"`
+	OtherCalls       int     `json:"other_calls"`
+	Polls            int     `json:"polls"`
+	Waits            int     `json:"waits"`
+	Collected        int     `json:"collected"`
+	Failed           int     `json:"failed"`
+	Cancelled        int     `json:"cancelled"`
+	Discarded        int     `json:"discarded"`
+	StoppedPending   int     `json:"stopped_pending"`
+}
+
 type freeRecord struct {
+	Background          *jobRecord     `json:"background"`
 	History             *fileHistory   `json:"history"`
 	Habitat             *habitatRecord `json:"habitat"`
 	Version             int            `json:"version"`
@@ -106,6 +123,10 @@ func (r freeRecord) Activity() string {
 		{"edit_memory", "note edit", "note edits"},
 		{"forget_memory", "note removal", "note removals"},
 		{"wonder", "question", "questions"},
+		{"job_start", "job submission", "job submissions"},
+		{"job_status", "status query", "status queries"},
+		{"job_collect", "collection call", "collection calls"},
+		{"job_cancel", "cancel call", "cancel calls"},
 		{"finish", "finish call", "finish calls"},
 		{"other", "other call", "other calls"},
 	} {
@@ -198,6 +219,8 @@ func stepOutcome(s gochujang.Step) string {
 	var d struct {
 		Kind       string `json:"response_kind"`
 		ToolFailed *bool  `json:"tool_failed"`
+		JobStart   int    `json:"job_pending_at_start"`
+		JobReturn  int    `json:"job_pending_at_return"`
 	}
 	if json.Unmarshal(s.Detail, &d) == nil {
 		if s.Phase == "action" && d.ToolFailed != nil && *d.ToolFailed {
@@ -206,6 +229,12 @@ func stepOutcome(s gochujang.Step) string {
 		if s.Phase == "model" && s.Kind == "chat" {
 			switch d.Kind {
 			case "tool_request":
+				if d.JobReturn > 0 {
+					return "requested tools · job still pending"
+				}
+				if d.JobStart > 0 {
+					return "requested tools · job became ready"
+				}
 				return "requested tools"
 			case "text_stop":
 				return "text reply"

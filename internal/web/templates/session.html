@@ -52,6 +52,18 @@
         {{else}}<p class="empty">The file comparison was incomplete. No changes were inferred.</p>{{end}}
       </section>
       {{end}}
+      {{with .Record.Background}}
+      <section class="section">
+        <div class="section-head"><h2>Background work</h2><span class="count">{{.Mode}}</span></div>
+        {{if eq .Mode "delayed"}}<p class="small">Simulated wait. Results are withheld for {{.Delay}} seconds after computation.</p>{{else if eq .Mode "immediate"}}<p class="small">Immediate control. Computation finishes before the handle is returned.</p>{{else}}<p class="small">One isolated calculation can run while the model responds.</p>{{end}}
+        {{if .Started}}
+        <p>{{plural .Started "job started" "jobs started"}} · {{.Collected}} collected · {{.Cancelled}} cancelled by tool</p>
+        <p>{{plural .TurnsPending "model turn began" "model turns began"}} with a pending result. It was still pending at the end of {{plural .DecisionsPending "turn" "turns"}}.</p>
+        <p>{{.Polls}} status checks · {{.Waits}} blocking waits · {{.OtherCalls}} other tool attempts while pending</p>
+        <p class="entry-meta">At session close · {{.StoppedPending}} pending · {{.Discarded}} ready but uncollected · {{.Failed}} known failures overall</p>
+        {{else}}<p>No calculation was submitted.</p>{{end}}
+      </section>
+      {{end}}
       {{end}}
       <section class="section">
         <div class="section-head"><h2>Episodes</h2><span class="count">{{len .Episodes}}</span></div>
