@@ -87,7 +87,7 @@ func TestHomeIntroIsPresentWithoutEmDash(t *testing.T) {
 		t.Fatal("home intro div is not closed")
 	}
 	intro := out[start : start+end]
-	if !strings.Contains(intro, "Gochujang is the harness for Gochu") {
+	if !strings.Contains(intro, "Gochu is a freerange AI Agent that got its own sandbox to be free and explore. This observatory gives you insights in what it is doing with its time.") {
 		t.Fatalf("home intro copy missing: %s", intro)
 	}
 	if strings.Contains(intro, "—") || strings.Contains(intro, "–") {
