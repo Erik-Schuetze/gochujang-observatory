@@ -68,9 +68,10 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	})
 	_ = g.Wait()
 
-	base := s.base(r, "/sessions/"+id, "Session "+shortID(id)+" — gochujang.", "A recorded Gochujang session.")
+	heading := sessionDisplayTitle(sess, episodes)
+	base := s.base(r, "/sessions/"+id, heading+" — gochujang.", "A recorded Gochujang session.")
 	base.Freshness = s.freshness(ctx, meta)
-	s.render(w, r, "session", SessionPage{Base: base, Session: sess, Episodes: episodes, Notes: notes, Questions: questions, Observations: obs, Activity: activity})
+	s.render(w, r, "session", SessionPage{Base: base, Heading: heading, Session: sess, Episodes: episodes, Notes: notes, Questions: questions, Observations: obs, Activity: activity})
 }
 
 func (s *Server) sessionRaw(w http.ResponseWriter, r *http.Request) {
@@ -191,6 +192,7 @@ func (s *Server) about(w http.ResponseWriter, r *http.Request) {
 
 type SessionPage struct {
 	Base
+	Heading      string
 	Session      gochujang.Session
 	Episodes     []gochujang.Episode
 	Notes        []gochujang.Note

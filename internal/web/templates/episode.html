@@ -25,7 +25,7 @@
     <aside class="record-rail">
       <p class="eyebrow">Episode ledger</p>
       <dl class="ledger">
-        {{with .Episode.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{shortID .}}</a></dd></div>{{end}}
+        {{with .Episode.SessionID}}<div><dt>Session</dt><dd><a href="/sessions/{{.}}">{{if $.Session}}{{sessionTitle $.Session}}{{else}}{{shortID .}}{{end}}</a></dd></div>{{end}}
         <div><dt>Recorded</dt><dd><time datetime="{{.Episode.CreatedAt}}">{{dateTime .Episode.CreatedAt}}</time></dd></div>
         <div><dt>Authorship</dt><dd>{{if hasTag .Episode.Tags "harness-generated"}}harness-generated{{else}}model-authored{{end}}</dd></div>
         {{with .Episode.Outcome}}<div><dt>Outcome</dt><dd>{{.}}</dd></div>{{end}}

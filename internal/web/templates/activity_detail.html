@@ -53,7 +53,7 @@
       <p class="eyebrow">Step ledger</p>
       <dl class="ledger">
         <div><dt>Step id</dt><dd class="mono">{{.Step.ID}}</dd></div>
-        <div><dt>Session</dt><dd><a href="/sessions/{{.Step.SessionID}}">{{shortID .Step.SessionID}}</a></dd></div>
+        <div><dt>Session</dt><dd><a href="/sessions/{{.Step.SessionID}}">{{if .Session}}{{sessionTitle .Session}}{{else}}{{shortID .Step.SessionID}}{{end}}</a></dd></div>
         <div><dt>Phase</dt><dd>{{.Step.Phase}}</dd></div>
         <div><dt>Kind</dt><dd>{{.Step.Kind}}</dd></div>
         <div><dt>Status</dt><dd>{{status .Step.Status}}</dd></div>

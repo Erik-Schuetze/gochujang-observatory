@@ -730,13 +730,16 @@ func JSONPretty(raw json.RawMessage) string {
 
 func FuncMap(md *markdown.Renderer) template.FuncMap {
 	return template.FuncMap{
-		"markdown":    md.Render,
-		"snippet":     markdown.Snippet,
-		"timeShort":   TimeShort,
-		"dateTime":    DateTime,
-		"dateShort":   DateShort,
-		"relative":    Relative,
-		"shortID":     shortID,
+		"markdown":  md.Render,
+		"snippet":   markdown.Snippet,
+		"timeShort": TimeShort,
+		"dateTime":  DateTime,
+		"dateShort": DateShort,
+		"relative":  Relative,
+		"shortID":   shortID,
+		"sessionTitle": func(s gochujang.Session) string {
+			return sessionDisplayTitle(s, nil)
+		},
 		"truncate":    Truncate,
 		"firstLine":   FirstLine,
 		"num":         Num,

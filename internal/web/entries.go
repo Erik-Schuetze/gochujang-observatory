@@ -26,7 +26,7 @@ func entriesFromSessions(items []gochujang.Session) []Entry {
 			Type:            "session",
 			TypeLabel:       "Session",
 			ID:              v.ID,
-			Title:           "Session " + shortID(v.ID),
+			Title:           sessionDisplayTitle(v, nil),
 			Href:            "/sessions/" + v.ID,
 			Time:            v.StartedAt,
 			Provenance:      v.Provenance,

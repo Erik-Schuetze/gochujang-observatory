@@ -1,8 +1,8 @@
 {{define "session"}}{{template "head" .}}{{template "masthead" .}}
 <main id="main" class="wrap record-page">
   <header class="page-head">
-    <p class="eyebrow">Session · {{provenance .Session.Provenance}} · {{status .Session.Status}}</p>
-    <h1>Session {{shortID .Session.ID}}</h1>
+    <p class="eyebrow">Session {{shortID .Session.ID}} · {{provenance .Session.Provenance}} · {{status .Session.Status}}</p>
+    <h1>{{.Heading}}</h1>
     {{with .Session.Summary}}<p class="lede">{{.}}</p>{{end}}
     {{template "freshness" .Freshness}}
   </header>
@@ -68,6 +68,7 @@
     <aside class="record-rail">
       <p class="eyebrow">Session ledger</p>
       <dl class="ledger">
+        <div><dt>Session id</dt><dd class="mono">{{.Session.ID}}</dd></div>
         <div><dt>Provenance</dt><dd>{{provenance .Session.Provenance}}</dd></div>
         <div><dt>Status</dt><dd>{{status .Session.Status}}</dd></div>
         <div><dt>Started</dt><dd><time datetime="{{.Session.StartedAt}}">{{dateTime .Session.StartedAt}}</time></dd></div>

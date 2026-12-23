@@ -216,6 +216,11 @@ gradients. This remains a data-delivery change, not a redesign.
 
 See [`docs/DESIGN.md`](docs/DESIGN.md).
 
+Session pages prefer the short title written by Gochujang's post-session
+curator (stored in the session's recorded configuration), then a model-authored
+episode title, then a plain status label. The observatory itself never calls a
+language model and never exposes the title process to Gochu's session context.
+
 ## Honest gaps
 
 - No experiments, artifacts, predictions, theories, skills or self-model

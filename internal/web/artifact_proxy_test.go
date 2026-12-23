@@ -81,6 +81,7 @@ func TestArtifactContentNeverExecutesGeneratedMarkup(t *testing.T) {
 		{"wasm", "application/wasm", "\x00asm", false},
 		{"plain", "text/plain; charset=utf-8", "just text", true},
 		{"markdown", "text/markdown; charset=utf-8", "# heading", true},
+		{"png", "image/png", "\x89PNG\r\n\x1a\nbody", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

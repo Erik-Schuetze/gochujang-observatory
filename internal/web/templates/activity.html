@@ -12,7 +12,7 @@
     <label>Session
       <select name="session_id">
         <option value="">all</option>
-        {{range $id, $_ := .Sessions}}<option value="{{$id}}"{{if eq $root.SessionID $id}} selected{{end}}>{{shortID $id}}</option>{{end}}
+        {{range $id, $session := .Sessions}}<option value="{{$id}}"{{if eq $root.SessionID $id}} selected{{end}}>{{if $session.ID}}{{sessionTitle $session}} ({{shortID $id}}){{else}}{{shortID $id}}{{end}}</option>{{end}}
       </select>
     </label>
     <label>Kind <input name="kind" value="{{.Kind}}" placeholder="world_observe"></label>
@@ -34,7 +34,7 @@
       {{range .Steps}}
       <tr>
         <td class="mono"><a href="/activity/{{.ID}}">{{.N}}</a></td>
-        <td class="mono"><a href="/sessions/{{.SessionID}}">{{shortID .SessionID}}</a></td>
+        <td>{{$session := index $root.Sessions .SessionID}}<a href="/sessions/{{.SessionID}}">{{if $session.ID}}{{sessionTitle $session}}{{else}}{{shortID .SessionID}}{{end}}</a></td>
         <td>{{.Phase}}</td>
         <td>{{.Kind}}</td>
         <td>{{status .Status}}</td>

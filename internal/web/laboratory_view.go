@@ -282,6 +282,9 @@ func artifactClass(a gochujang.Artifact, contentType string) (string, string) {
 	}
 	ct := baseContentType(contentType)
 	ext := strings.ToLower(filepath.Ext(a.Name))
+	if ct == "" || ct == "application/octet-stream" {
+		ct = imageMediaTypeForExt(ext)
+	}
 
 	switch {
 	case isSafeImage(ct) && a.File.Inline:
@@ -309,6 +312,23 @@ func isSafeImage(ct string) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+func imageMediaTypeForExt(ext string) string {
+	switch ext {
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".gif":
+		return "image/gif"
+	case ".webp":
+		return "image/webp"
+	case ".avif":
+		return "image/avif"
+	default:
+		return ""
 	}
 }
 

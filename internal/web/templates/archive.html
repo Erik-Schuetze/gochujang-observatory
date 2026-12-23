@@ -115,7 +115,7 @@
           <tbody>
             {{range .Sessions}}
             <tr>
-              <td><a href="/sessions/{{.ID}}">{{with .Summary}}{{firstLine .}}{{else}}Session {{shortID .ID}}{{end}}</a></td>
+              <td><a href="/sessions/{{.ID}}">{{sessionTitle .}}</a></td>
               <td><time datetime="{{.StartedAt}}">{{dateShort .StartedAt}}</time></td>
               <td>{{status .Status}}</td>
               <td>{{provenance .Provenance}}</td>

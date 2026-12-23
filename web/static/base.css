@@ -250,6 +250,14 @@ mark { background: var(--accent-wash); color: var(--ink); padding: 0 .1em; }
 .home-state { flex: 0 1 32rem; max-width: 32rem; min-width: 0; }
 .home-state .freshness, .home-state .ops { border: 0; margin: 0; padding: .3rem 0; }
 .home-state .freshness + .ops { border-top: 1px solid var(--rule); }
+.home-intro {
+  margin: 1.25rem 0 0;
+  padding: .85rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--paper-raised);
+  max-width: 78ch;
+}
+.home-intro p { margin: 0; color: var(--ink-muted); font-size: .95rem; line-height: 1.55; }
 .exhibition { margin-top: 2.5rem; }
 .exhibition .section-head { border-top: 0; padding-top: 0; }
 .exhibit-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem 2rem; }
